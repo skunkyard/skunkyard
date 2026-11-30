@@ -1,6 +1,6 @@
 [project]
 name = "skunkyard-post"
-version = "1.0.0"
+version = "1.0.1"
 description = "Post an approved post file's video and copy to YouTube, Bluesky, and Mastodon."
 readme = "README.md"
 license = "Unlicense"

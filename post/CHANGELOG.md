@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1, 2026-11-29
+
+- `send` exits with an error when nothing was posted because no network is signed in, or when
+  the network named with `--network` isn't signed in. Before, it printed "skipped" and exited 0.
+- The README says to name the vertical cut `<wide name>-vertical.mp4`, so the Short gets the
+  wide video's captions.
+
 ## 1.0.0, 2026-11-29
 
 - First version: `auth`, `check`, and `send` for YouTube (videos and Shorts), Bluesky, and

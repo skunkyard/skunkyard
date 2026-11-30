@@ -5,7 +5,7 @@ a person approves it by changing one line, and `skunkyard-post send` uploads it 
 project has signed in. It writes each post's link back into the file, and it won't post the same
 thing twice.
 
-Version 1.0.0. What changed in each version is in [`CHANGELOG.md`](CHANGELOG.md). Report a
+Version 1.0.1. What changed in each version is in [`CHANGELOG.md`](CHANGELOG.md). Report a
 problem at https://github.com/skunkyard/skunkyard/issues: say the version
 (`skunkyard-post --version`), the network, the command, and the error.
 
@@ -28,7 +28,7 @@ problem at https://github.com/skunkyard/skunkyard/issues: say the version
 Install a tagged version from GitHub. This puts the `skunkyard-post` command on your path:
 
 ```sh
-uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.0.0#subdirectory=post"
+uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.0.1#subdirectory=post"
 ```
 
 To add it to a Python project instead, use `uv add` with the same address.
@@ -43,7 +43,8 @@ https://github.com/skunkyard/skunkyard/tags.
    project's sign-ins, so two projects on one machine keep separate accounts. Video paths in post
    files are relative to the folder that holds this file.
 2. **Sign in to each network you use,** from the project folder. Skip any network you don't use;
-   `send` skips networks you haven't signed in to.
+   `send` skips networks you haven't signed in to, but exits with an error if that means nothing
+   was posted, or if the one network you named with `--network` isn't signed in.
    - **Bluesky:** in Bluesky, open Settings > Privacy and Security > App Passwords, and create
      one without direct-message access. Then run `skunkyard-post auth bluesky` and paste it.
    - **Mastodon:** on your server, open Preferences > Development > New application. Give it only
@@ -80,7 +81,8 @@ Options for `check` and `send`:
 - `--privacy public`, `unlisted`, or `private`: who can see it on YouTube. The default is public.
 
 A `.srt` caption file beside the wide video (`video/my-post.srt` for `video/my-post.mp4`) goes up
-to YouTube as English captions, on the regular video and the Short.
+to YouTube as English captions, on the regular video and the Short. For the Short to find it,
+name the vertical cut after the wide one with `-vertical` added: `video/my-post-vertical.mp4`.
 
 ## Limits
 

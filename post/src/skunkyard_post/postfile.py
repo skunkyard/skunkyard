@@ -27,17 +27,19 @@ def short_copy(text):
     return blockquote_after(text, "Short")
 
 
-def video_path(text, root, vertical):
-    """The wide cut ('- Asset:') or the vertical cut ('- Vertical cut:'), relative to root."""
+def video_line(text, vertical):
+    """The .mp4 path on the '- Asset:' (wide) or '- Vertical cut:' line, or None."""
     label = "Vertical cut" if vertical else "Asset"
     match = re.search(rf"^- {label}: .*?`([^`]+\.mp4)`", text, re.MULTILINE)
-    if not match:
+    return match and match.group(1)
+
+
+def video_path(text, root, vertical):
+    """The wide or vertical cut's file, relative to root."""
+    if not (path := video_line(text, vertical)):
+        label = "Vertical cut" if vertical else "Asset"
         sys.exit(f"The post file has no '- {label}:' line with an .mp4 path.")
-    return Path(root) / match.group(1)
-
-
-def has_vertical_cut(text):
-    return re.search(r"^- Vertical cut: .*?`[^`]+\.mp4`", text, re.MULTILINE) is not None
+    return Path(root) / path
 
 
 def youtube_title(text):

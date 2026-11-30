@@ -135,6 +135,21 @@ def test_send_with_a_network_that_does_not_apply_says_so(project):
         cli.main(["send", str(post), "--network", "youtube-shorts"])
 
 
+def test_send_fails_when_nothing_is_signed_in(project, monkeypatch, capsys):
+    _, post = project
+    for name in ("my-post.mp4", "my-post-vertical.mp4"):
+        (post.parent.parent / "video").mkdir(exist_ok=True)
+        (post.parent.parent / "video" / name).write_bytes(b"x")
+    monkeypatch.setattr(settings, "keychain_has", lambda item: False)
+    with pytest.raises(SystemExit, match="Not posted: YouTube, YouTube Shorts, Mastodon, Bluesky"):
+        cli.main(["send", str(post)])
+    monkeypatch.setattr(settings, "keychain_has", lambda item: item != "demo-bluesky")
+    monkeypatch.setattr(cli, "run", lambda *a: None)
+    cli.main(["send", str(post)])  # the others posted: an unused network isn't an error
+    with pytest.raises(SystemExit, match="Not posted: Bluesky"):
+        cli.main(["send", str(post), "--network", "bluesky"])
+
+
 def test_send_refuses_an_unapproved_post(project):
     _, post = project
     post.write_text(TEMPLATE)

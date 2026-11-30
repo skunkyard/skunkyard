@@ -27,7 +27,7 @@ def plan(text, config, text_only=False, only=None):
     Bluesky; with no vertical cut, Bluesky gets the wide cut and YouTube Shorts is skipped.
     --text posts the Short copy alone to Mastodon and Bluesky.
     """
-    vertical = postfile.has_vertical_cut(text)
+    vertical = postfile.video_line(text, vertical=True) is not None
     jobs = []
     if not text_only:
         jobs.append(Job("youtube", "YouTube", config.item("youtube"), False, False))
@@ -85,7 +85,7 @@ def check(args):
 def send(args):
     config = settings.find(Path(args.post_file).parent)
     text = postfile.load_approved(args.post_file)
-    failed = []
+    failed, posted, unsigned = [], [], []
     jobs = plan(text, config, args.text, args.network)
     if not jobs:
         sys.exit("Nothing to post: that network doesn't apply to this post file.")
@@ -94,14 +94,20 @@ def send(args):
         reason = problem(job, text, config)
         if reason == "already posted" or (reason or "").startswith("not signed in"):
             print(f"{job.name}: skipped, {reason}.")
+            if reason != "already posted":
+                unsigned.append(job.name)
             continue
         try:
             run(job, args.post_file, config, args.privacy)
+            posted.append(job.name)
         except (SystemExit, Exception) as error:  # noqa: BLE001 - one failure mustn't stop the rest
             print(f"{job.name}: failed: {error}")
             failed.append(job.name)
     if failed:
         sys.exit(f"Failed: {', '.join(failed)}. Fix the cause and run send again.")
+    # Nothing went out because of missing sign-ins, or the one network asked for isn't signed in.
+    if unsigned and (not posted or args.network):
+        sys.exit(f"Not posted: {', '.join(unsigned)} not signed in. Run skunkyard-post auth.")
 
 
 def auth(args):
