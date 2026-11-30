@@ -174,6 +174,19 @@ def test_check_names_a_missing_setting(project, monkeypatch):
     assert cli.problem(job, POST, config) == "skunkyard-post.toml has no [mastodon] server"
 
 
+def test_send_skips_an_unused_network_with_no_settings(project, monkeypatch, capsys):
+    root, post = project
+    toml = 'keychain_prefix = "demo"\n[mastodon]\nserver = "https://m.example"\n'
+    (root / "skunkyard-post.toml").write_text(toml)
+    for name in ("my-post.mp4", "my-post-vertical.mp4"):
+        (root / "video").mkdir(exist_ok=True)
+        (root / "video" / name).write_bytes(b"x")
+    monkeypatch.setattr(settings, "keychain_has", lambda item: item == "demo-mastodon")
+    monkeypatch.setattr(cli, "run", lambda *a: None)
+    cli.main(["send", str(post)])  # Bluesky has no section and no sign-in: skipped, not failed
+    assert "Bluesky: skipped, not signed in" in capsys.readouterr().out
+
+
 def test_send_refuses_an_unapproved_post(project):
     _, post = project
     post.write_text(TEMPLATE)

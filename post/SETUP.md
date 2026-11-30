@@ -96,7 +96,7 @@ Google verifies it; click **Advanced**, then the link to continue.
 
 1. **Person:** in the person's own terminal, from the project's root folder, start the sign-in
    with the JSON file's path. It opens Google's sign-in in the browser and waits there, so an
-   agent's shell can't run it; in Claude Code, type it with the `!` prefix.
+   agent's shell can't run it; use a separate terminal window.
 
    ```sh
    skunkyard-post auth youtube ~/Downloads/client_secret_....json
@@ -143,8 +143,7 @@ handle = "myproject.bsky.social"
 
 1. **Person:** in Bluesky, open **Settings** > **Privacy and Security** > **App Passwords**, and
    add one named after the tool. Leave direct-message access off: the tool only posts. Copy it.
-2. **Person:** in the person's own terminal (in Claude Code, with the `!` prefix), from the
-   project's root folder, run `skunkyard-post auth bluesky` and paste the app password at the
+2. **Person:** in a separate terminal window, from the project's root folder, run `skunkyard-post auth bluesky` and paste the app password at the
    prompt. It's saved to the Keychain, never to a file. An agent's shell can't answer the
    prompt, and an empty answer saves nothing.
 
@@ -182,8 +181,7 @@ server = "https://mastodon.social"
    after the tool, uncheck every scope except `write:media` and `write:statuses`, and submit.
    Open the new application and copy **Your access token**. The scopes are listed on Mastodon's
    [OAuth scopes](https://docs.joinmastodon.org/api/oauth-scopes/) page.
-2. **Person:** in the person's own terminal (in Claude Code, with the `!` prefix), from the
-   project's root folder, run `skunkyard-post auth mastodon` and paste the token at the prompt.
+2. **Person:** in a separate terminal window, from the project's root folder, run `skunkyard-post auth mastodon` and paste the token at the prompt.
    It's saved to the Keychain, never to a file.
 
 Limits: mastodon.social allows 500 characters a post. Other servers set their own limit, shown

@@ -8,7 +8,7 @@
 - `auth bluesky` and `auth mastodon` refuse an empty answer instead of saving it, so `check` can't
   report a network as signed in when it isn't. The three `auth` commands are marked as steps a
   person runs in their own terminal.
-- `check` names a missing `[bluesky] handle` or `[mastodon] server`.
+- `check` names a missing `[bluesky] handle` or `[mastodon] server` for a network the project has signed in to.
 - `auth youtube` warns about Google's unverified-app screen only as a possibility; Personal mode
   apps don't show it.
 

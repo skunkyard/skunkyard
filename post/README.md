@@ -25,7 +25,7 @@ If a person pointed you here to set up posting for their project:
    the person exactly what to open and click, and wait until they say it's done. Never create
    accounts, type passwords, or approve a post yourself. The three `skunkyard-post auth`
    commands are Person steps: they wait for a password or a browser sign-in, which your shell
-   can't give them. In Claude Code, the person runs them with the `!` prefix.
+   can't give them. The person runs them in a separate terminal window.
 3. Write the project's own posting steps in its repository: where its post files live, the tag
    it installs, and the `check` then `send` commands.
 4. Only a person sets `Approved: yes`. Run `send` only on a file that says so.

@@ -50,12 +50,13 @@ def problem(job, text, config):
     """Why this job can't post, or None."""
     if postfile.listed(text, job.name):
         return "already posted"
+    if not settings.keychain_has(job.item):
+        return f"not signed in; run: skunkyard-post auth {job.key.removesuffix('-shorts')}"
+    # Checked after the sign-in, so a network the project doesn't use is skipped, not failed.
     if job.key == "bluesky" and not config.bluesky_handle:
         return "skunkyard-post.toml has no [bluesky] handle"
     if job.key == "mastodon" and not config.mastodon_server:
         return "skunkyard-post.toml has no [mastodon] server"
-    if not settings.keychain_has(job.item):
-        return f"not signed in; run: skunkyard-post auth {job.key.removesuffix('-shorts')}"
     try:
         if job.key.startswith("youtube"):
             youtube.metadata(text, config.root, job.vertical)
