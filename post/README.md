@@ -5,7 +5,7 @@ a person approves it by changing one line, and `skunkyard-post send` uploads it 
 project has signed in. It writes each post's link back into the file, and it won't post the same
 thing twice.
 
-Version 1.0.1. What changed in each version is in [`CHANGELOG.md`](CHANGELOG.md). Report a
+Version 1.0.2. What changed in each version is in [`CHANGELOG.md`](CHANGELOG.md). Report a
 problem at https://github.com/skunkyard/skunkyard/issues: say the version
 (`skunkyard-post --version`), the network, the command, and the error.
 
@@ -15,6 +15,20 @@ problem at https://github.com/skunkyard/skunkyard/issues: say the version
 | YouTube Shorts | the vertical cut (9:16) as a Short, with the Shorts caption |
 | Mastodon | the wide cut, with the Short copy |
 | Bluesky | the vertical cut (or the wide cut, if there's no vertical one), with the Short copy |
+
+## For an AI agent
+
+If a person pointed you here to set up posting for their project:
+
+1. Read this README, then [`SETUP.md`](SETUP.md), before you run anything.
+2. Do the steps marked **Agent** in `SETUP.md` yourself. For each step marked **Person**, tell
+   the person exactly what to open and click, and wait until they say it's done. Never create
+   accounts, type passwords, or approve a post yourself.
+3. Write the project's own posting steps in its repository: where its post files live, the tag
+   it installs, and the `check` then `send` commands.
+4. Only a person sets `Approved: yes`. Run `send` only on a file that says so.
+5. Read the exit code. `send` exits 0 when nothing failed and the post is on at least one
+   network (with `--network`, on that network). Otherwise it prints why and exits with an error.
 
 ## What you need
 
@@ -28,7 +42,7 @@ problem at https://github.com/skunkyard/skunkyard/issues: say the version
 Install a tagged version from GitHub. This puts the `skunkyard-post` command on your path:
 
 ```sh
-uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.0.1#subdirectory=post"
+uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.0.2#subdirectory=post"
 ```
 
 To add it to a Python project instead, use `uv add` with the same address.
@@ -38,25 +52,19 @@ https://github.com/skunkyard/skunkyard/tags.
 
 ## Set up a project, once
 
-1. **Settings.** Copy [`skunkyard-post.example.toml`](skunkyard-post.example.toml) to your
-   project's root folder as `skunkyard-post.toml`, and fill it in. `keychain_prefix` names this
-   project's sign-ins, so two projects on one machine keep separate accounts. Video paths in post
-   files are relative to the folder that holds this file.
-2. **Sign in to each network you use,** from the project folder. Skip any network you don't use;
-   `send` skips networks you haven't signed in to, but exits with an error if that leaves the post on
-   no network at all, or if the one network you named with `--network` isn't signed in.
-   - **Bluesky:** in Bluesky, open Settings > Privacy and Security > App Passwords, and create
-     one without direct-message access. Then run `skunkyard-post auth bluesky` and paste it.
-   - **Mastodon:** on your server, open Preferences > Development > New application. Give it only
-     the `write:media` and `write:statuses` scopes, and save. Then run
-     `skunkyard-post auth mastodon` and paste "Your access token".
-   - **YouTube:** create an OAuth client of type "Desktop app" in a Google Cloud project with the
-     YouTube Data API v3 turned on, and download its JSON file. Then run
-     `skunkyard-post auth youtube ~/Downloads/client_secret_....json`. A browser opens. Until
-     Google verifies your project's app, Google shows "Google hasn't verified this app": click
-     **Advanced**, then the link to continue. After it signs in, you can delete the JSON file.
+[`SETUP.md`](SETUP.md) walks through it, network by network: creating each account, the Google
+Cloud OAuth client YouTube needs, signing the tool in, and checking it all works. In short:
 
-Nothing is written to disk: the sign-ins live in the Keychain, as `<prefix>-bluesky`,
+1. Copy [`skunkyard-post.example.toml`](skunkyard-post.example.toml) to the project's root folder
+   as `skunkyard-post.toml` and fill it in. `keychain_prefix` names this project's sign-ins, so
+   two projects on one machine keep separate accounts. Video paths in post files are relative to
+   the folder that holds this file.
+2. From that folder, sign in to each network the project uses: `skunkyard-post auth youtube
+   <client.json>`, `skunkyard-post auth bluesky`, and `skunkyard-post auth mastodon`. `send`
+   skips networks you haven't signed in to, but exits with an error if that leaves the post on
+   no network at all, or if the one network you named with `--network` isn't signed in.
+
+Nothing is written to disk: the sign-ins live in the macOS Keychain, as `<prefix>-bluesky`,
 `<prefix>-mastodon`, `<prefix>-youtube`, and `<prefix>-youtube-client`.
 
 ## Post

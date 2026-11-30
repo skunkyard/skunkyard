@@ -10,7 +10,7 @@ of experiments and findings.
 | [`prompts/`](prompts/) | The prompts behind skunkyard.com's experiments, as given to Claude in Claude Code, with what each one made. |
 | [`site-provision/`](site-provision/) | **Site Launch Kit.** One command sets up a static site with mail: AWS hosting, registrar name servers, GitHub deploy, and mailboxes, all through APIs. Safe to rerun. |
 | [`search/`](search/) | The smallest working site search: three pages and a search page, indexed by Pagefind. No server. |
-| [`post/`](post/) | **skunkyard-post.** One command posts a video and its text to YouTube, Bluesky, and Mastodon from an approved post file. Installs from a version tag. |
+| [`post/`](post/) | **skunkyard-post.** One command posts a video and its text to YouTube, Bluesky, and Mastodon from an approved post file. Installs from a version tag. An AI agent setting up posting starts at [`post/README.md`](post/README.md). |
 
 ## License
 

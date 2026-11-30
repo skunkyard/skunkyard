@@ -1,4 +1,4 @@
-"""Post to Mastodon with an access token (Preferences > Development > New application, with only
+"""Post to Mastodon with an access token (Settings > Development > New application, with only
 the write:media and write:statuses scopes).
 
 The upload follows Mastodon's docs (github.com/mastodon/documentation, methods/media.md and

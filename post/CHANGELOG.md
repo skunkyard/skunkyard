@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2, 2026-11-29
+
+- `SETUP.md`: creating each account, Google's Personal mode OAuth client for YouTube, signing
+  the tool in, and checking the setup, with each step marked for a person or an agent.
+- The README has a section for AI agents, and points to `SETUP.md`.
+
 ## 1.0.1, 2026-11-29
 
 - `send` exits with an error when the post is on no network because none is signed in, or when

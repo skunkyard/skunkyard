@@ -1,0 +1,199 @@
+# Set up accounts for skunkyard-post
+
+Everything a new project needs before its first `skunkyard-post send`: an account on each
+network, a sign-in for each one, and a settings file. Do the networks you use and skip the rest.
+
+Each step says who does it:
+
+- **Person:** a human must do it. It needs an email inbox, a password, a phone, a browser
+  sign-in, or a decision. An AI agent asks the person to do it, says exactly what to click, and
+  waits.
+- **Agent:** an AI agent, or a person at a terminal, can do it.
+
+Checked 2026-11-29 against each network's own pages, linked below. Networks rename their menus;
+when a step doesn't match what you see, read the linked page again.
+
+## 1. Before you start
+
+1. **Agent:** install the tool, `ffmpeg`, and confirm the version (see the
+   [README](README.md#install)):
+
+   ```sh
+   brew install ffmpeg
+   uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.0.2#subdirectory=post"
+   skunkyard-post --version
+   ```
+
+   If the shell can't find `skunkyard-post`, run `uv tool update-shell` and open a new terminal.
+2. **Person:** choose one email address for the project's accounts, and a password manager to
+   keep each password and recovery code in.
+3. **Agent:** copy [`skunkyard-post.example.toml`](skunkyard-post.example.toml) to the project's
+   root folder as `skunkyard-post.toml`, and set `keychain_prefix` to a short project name, such
+   as `myproject`. Fill in the rest as the steps below give you the values.
+
+## 2. YouTube
+
+YouTube needs two things: a channel, and a Google Cloud OAuth client that lets the tool upload
+to it. Use the same Google account for both.
+
+### Create the channel
+
+**Person,** following YouTube's
+[Create a YouTube channel](https://support.google.com/youtube/answer/1646861) page:
+
+1. Sign in to [YouTube](https://www.youtube.com) on a computer with the project's Google account.
+2. Click the profile picture, then **Settings**.
+3. Under **Account**, select **Add or manage channel(s)**, then **Create a channel**.
+4. Choose a profile picture, name, and handle, then click **Create channel**.
+
+Proof it's done: the channel's page opens at `https://www.youtube.com/@<handle>`.
+
+### Create the OAuth client
+
+The tool signs in to YouTube with an OAuth client, the credentials Google gives an app. For a
+tool that only the project's own account signs in to, use Google's **Personal mode**. Google's
+[Manage App Audience](https://support.google.com/cloud/answer/15549945) page: "Personal mode
+apps do not require OAuth app verification, are not subject to the OAuth user cap or 7-day test
+user token expiration, and do not display the unverified app screen." Only "the single Google
+Account that created the application" can sign in, and the choice can't be changed later.
+
+**Person,** following Google's
+[Get started with the Google Auth Platform](https://support.google.com/cloud/answer/15544987)
+page, signed in to Google with the project's account:
+
+1. Open the [Personal mode onboarding page](https://console.cloud.google.com/auth/overview/personal).
+2. Select or create a project for this tool.
+3. For the application type, choose **Desktop app**.
+4. Check **Use this client for an AI-powered agent** if an AI agent will run the uploads.
+   Google calls this a self-declaration that can't be changed after the client is created.
+5. Agree to the terms.
+6. Click **Download JSON** before you close the dialog. Google: "Client secret will not be
+   visible or downloadable again." Keep the file private; don't paste its contents anywhere.
+
+Then turn on the API, following Google's
+[OAuth for desktop apps](https://developers.google.com/youtube/v3/guides/auth/installed-apps)
+page:
+
+7. Open the [API Library](https://console.cloud.google.com/apis/library) with the same project
+   selected, find **YouTube Data API v3**, and click **Enable**.
+
+Proof it's done: the downloaded file's JSON starts with `"installed"`, Google's name for a
+Desktop app client, and has a `client_secret`.
+
+Skunk Yard set up its own client the External way, below, before Personal mode existed; the
+Personal mode steps come from Google's pages. If Google refuses the sign-in over a scope, open
+**Data Access** in the Google Auth Platform and add
+`https://www.googleapis.com/auth/youtube.upload` and
+`https://www.googleapis.com/auth/youtube.force-ssl`.
+
+If the project already uses an External OAuth app instead of Personal mode, set its publishing
+status to **In production** on the **Audience** page. In **Testing**, Google's sign-ins expire
+after 7 days. An External app shows "Google hasn't verified this app" at each sign-in until
+Google verifies it; click **Advanced**, then the link to continue.
+
+### Sign the tool in
+
+1. **Agent:** from the project's root folder, start the sign-in, with the JSON file's path:
+
+   ```sh
+   skunkyard-post auth youtube ~/Downloads/client_secret_....json
+   ```
+
+   It opens Google's sign-in in the browser and waits.
+2. **Person:** pick the project's Google account. On the consent screen, allow both requests:
+   uploading videos and managing captions. The browser then shows a page saying the
+   authentication flow has completed.
+3. **Agent:** the terminal prints `Signed in to YouTube. Saved to the Keychain.` Delete the JSON
+   file; the Keychain holds the client now.
+
+Limits, from Google's
+[YouTube Data API overview](https://developers.google.com/youtube/v3/getting-started): a project
+gets "100 `videos.insert` calls, and 10,000 units per day combined for all other endpoints." Each
+upload uses one `videos.insert` call. Each caption file costs 400 units
+([quota costs](https://developers.google.com/youtube/v3/determine_quota_cost)), so about 25
+caption files a day. A full `send` with both cuts and captions uses 2 uploads and 800 units.
+
+## 3. Bluesky
+
+### Create the account
+
+**Person:**
+
+1. Sign up at [bsky.app](https://bsky.app) with the project's email, and confirm the email
+   address. Bluesky's
+   [video tutorial](https://github.com/bluesky-social/bsky-docs/blob/main/docs/tutorials/video.mdx)
+   says an account must have a verified email to post video.
+2. Optional: turn on two-factor sign-in under **Settings** > **Privacy and Security**. It doesn't
+   affect the tool, which signs in with an app password.
+3. Optional: use the project's own domain as its handle, under **Settings** > **Account** >
+   **Handle** > **I have my own domain**, following Bluesky's
+   [domain handle tutorial](https://bsky.social/about/blog/4-28-2023-domain-handle-tutorial).
+   It needs a DNS TXT record on the domain.
+
+**Agent:** put the handle in `skunkyard-post.toml`, without the `@`:
+
+```toml
+[bluesky]
+handle = "myproject.bsky.social"
+```
+
+### Sign the tool in
+
+1. **Person:** in Bluesky, open **Settings** > **Privacy and Security** > **App Passwords**, and
+   add one named after the tool. Leave direct-message access off: the tool only posts. Copy it.
+2. **Agent:** from the project's root folder, run `skunkyard-post auth bluesky`. **Person:**
+   paste the app password at the prompt. It's saved to the Keychain, never to a file.
+
+Limits: a post is 300 characters at most, and Bluesky limits how many videos an account can post
+each day (video tutorial, above).
+
+## 4. Mastodon
+
+### Choose a server and create the account
+
+Mastodon is many servers, each with its own rules. Read a server's rules before you join:
+`https://<server>/about`, or the rules list at `https://<server>/api/v1/instance/rules`. Some
+servers require disclosing posts made with generative AI; mastodon.social does. Some don't allow
+promotional or automated accounts. Pick a server whose rules allow what the project will post.
+
+**Person:**
+
+1. Sign up at `https://<server>/auth/sign_up`, accept the server's rules, and click the link in
+   the confirmation email.
+2. Optional: turn on two-factor sign-in under **Settings** > **Account** > **Two-factor Auth**.
+   It doesn't affect the tool, which uses an access token.
+
+**Agent:** put the server's address in `skunkyard-post.toml`:
+
+```toml
+[mastodon]
+server = "https://mastodon.social"
+```
+
+### Sign the tool in
+
+1. **Person:** in Mastodon, open **Settings** > **Development** > **New application**. Name it
+   after the tool, uncheck every scope except `write:media` and `write:statuses`, and submit.
+   Open the new application and copy **Your access token**. The scopes are listed on Mastodon's
+   [OAuth scopes](https://docs.joinmastodon.org/api/oauth-scopes/) page.
+2. **Agent:** from the project's root folder, run `skunkyard-post auth mastodon`. **Person:**
+   paste the token at the prompt. It's saved to the Keychain, never to a file.
+
+Limits: mastodon.social allows 500 characters a post. Other servers set their own limit, shown
+at `https://<server>/api/v2/instance` as `configuration.statuses.max_characters`; version 1
+checks against 500.
+
+## 5. Check the setup
+
+**Agent:**
+
+1. Copy [`template-post.md`](template-post.md) to the project, fill it in with a real video, and
+   leave it at `Approved: no`.
+2. Run `skunkyard-post check <post file>`. Each network you set up says "would post"; any other
+   says "not signed in". Fix anything else it reports.
+3. **Person:** read the post file and change it to `Approved: yes` when it's right.
+4. Run `skunkyard-post send <post file>`. To try YouTube without a public video first, add
+   `--network youtube --privacy unlisted`.
+
+If something fails, report it at https://github.com/skunkyard/skunkyard/issues with the version,
+the network, the command, and the error, with any keys or tokens removed.
