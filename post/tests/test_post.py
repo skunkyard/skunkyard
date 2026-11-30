@@ -115,14 +115,24 @@ def test_send_skips_unsigned_networks_and_keeps_going(project, monkeypatch, caps
         sent.append(job.name)
         if job.name == "Mastodon":
             raise SystemExit("server said no")
+        if job.name == "Bluesky":
+            raise OSError("no network")
 
     monkeypatch.setattr(cli, "run", fake_run)
-    with pytest.raises(SystemExit, match="Failed: Mastodon"):
+    with pytest.raises(SystemExit, match="Failed: Mastodon, Bluesky"):
         cli.main(["send", str(post)])
     out = capsys.readouterr().out
     assert sent == ["Mastodon", "Bluesky"]
     assert "YouTube: skipped, not signed in" in out
     assert "Mastodon: failed: server said no" in out
+    assert "Bluesky: failed: no network" in out
+
+
+def test_send_with_a_network_that_does_not_apply_says_so(project):
+    _, post = project
+    post.write_text(POST.replace("- Vertical cut:", "- Note:"))
+    with pytest.raises(SystemExit, match="Nothing to post"):
+        cli.main(["send", str(post), "--network", "youtube-shorts"])
 
 
 def test_send_refuses_an_unapproved_post(project):

@@ -73,7 +73,10 @@ def check(args):
     config = settings.find(Path(args.post_file).parent)
     text = Path(args.post_file).read_text()
     print(f"{args.post_file}: {'approved' if postfile.is_approved(text) else 'NOT approved'}")
-    for job in plan(text, config, args.text, args.network):
+    jobs = plan(text, config, args.text, args.network)
+    if not jobs:
+        print("  Nothing to post: that network doesn't apply to this post file.")
+    for job in jobs:
         what = "text" if job.text_only else ("vertical cut" if job.vertical else "wide cut")
         reason = problem(job, text, config)
         print(f"  {job.name}: {'skip, ' + reason if reason else 'would post the ' + what}")
@@ -83,7 +86,10 @@ def send(args):
     config = settings.find(Path(args.post_file).parent)
     text = postfile.load_approved(args.post_file)
     failed = []
-    for job in plan(text, config, args.text, args.network):
+    jobs = plan(text, config, args.text, args.network)
+    if not jobs:
+        sys.exit("Nothing to post: that network doesn't apply to this post file.")
+    for job in jobs:
         text = Path(args.post_file).read_text()  # each post adds a row to the file
         reason = problem(job, text, config)
         if reason == "already posted" or (reason or "").startswith("not signed in"):
@@ -91,7 +97,7 @@ def send(args):
             continue
         try:
             run(job, args.post_file, config, args.privacy)
-        except SystemExit as error:
+        except (SystemExit, Exception) as error:  # noqa: BLE001 - one failure mustn't stop the rest
             print(f"{job.name}: failed: {error}")
             failed.append(job.name)
     if failed:
