@@ -1,0 +1,21 @@
+name: skunkyard-post tests
+
+on:
+  push:
+    paths: ["post/**", ".github/workflows/post.yml"]
+  pull_request:
+    paths: ["post/**", ".github/workflows/post.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: post
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run --group dev pytest -q

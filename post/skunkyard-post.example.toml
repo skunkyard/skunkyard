@@ -1,0 +1,15 @@
+# Copy this file to your project's root folder as skunkyard-post.toml.
+# Video paths in post files are relative to that folder.
+
+# Names this project's sign-ins in the macOS Keychain, such as myproject-bluesky,
+# so two projects on one machine keep separate accounts.
+keychain_prefix = "myproject"
+
+[bluesky]
+handle = "myproject.bsky.social"
+
+[mastodon]
+server = "https://mastodon.social"
+
+[youtube]
+category = "28"  # YouTube's category ID; 28 is Science & Technology

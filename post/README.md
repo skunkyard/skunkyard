@@ -1,0 +1,93 @@
+# skunkyard-post
+
+One command posts a video and its text to YouTube, Bluesky, and Mastodon. You write a post file,
+a person approves it by changing one line, and `skunkyard-post send` uploads it everywhere your
+project has signed in. It writes each post's link back into the file, and it won't post the same
+thing twice.
+
+Version 1.0.0. What changed in each version is in [`CHANGELOG.md`](CHANGELOG.md). Report a
+problem at https://github.com/skunkyard/skunkyard/issues: say the version
+(`skunkyard-post --version`), the network, the command, and the error.
+
+| network | what gets posted |
+|---|---|
+| YouTube | the wide cut (16:9) as a regular video, with the Long copy as its description |
+| YouTube Shorts | the vertical cut (9:16) as a Short, with the Shorts caption |
+| Mastodon | the wide cut, with the Short copy |
+| Bluesky | the vertical cut (or the wide cut, if there's no vertical one), with the Short copy |
+
+## What you need
+
+- macOS. Sign-ins are kept in the macOS Keychain; version 1 doesn't run on Linux or Windows.
+- [uv](https://docs.astral.sh/uv/) and Python 3.12 or later.
+- `ffprobe`, from [FFmpeg](https://ffmpeg.org/), for Bluesky's video size: `brew install ffmpeg`.
+- An account on each network you post to.
+
+## Install
+
+Install a tagged version from GitHub. This puts the `skunkyard-post` command on your path:
+
+```sh
+uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.0.0#subdirectory=post"
+```
+
+To add it to a Python project instead, use `uv add` with the same address.
+
+To upgrade, run the same command with the newer tag and `--force`. The tags are listed at
+https://github.com/skunkyard/skunkyard/tags.
+
+## Set up a project, once
+
+1. **Settings.** Copy [`skunkyard-post.example.toml`](skunkyard-post.example.toml) to your
+   project's root folder as `skunkyard-post.toml`, and fill it in. `keychain_prefix` names this
+   project's sign-ins, so two projects on one machine keep separate accounts. Video paths in post
+   files are relative to the folder that holds this file.
+2. **Sign in to each network you use,** from the project folder. Skip any network you don't use;
+   `send` skips networks you haven't signed in to.
+   - **Bluesky:** in Bluesky, open Settings > Privacy and Security > App Passwords, and create
+     one without direct-message access. Then run `skunkyard-post auth bluesky` and paste it.
+   - **Mastodon:** on your server, open Preferences > Development > New application. Give it only
+     the `write:media` and `write:statuses` scopes, and save. Then run
+     `skunkyard-post auth mastodon` and paste "Your access token".
+   - **YouTube:** create an OAuth client of type "Desktop app" in a Google Cloud project with the
+     YouTube Data API v3 turned on, and download its JSON file. Then run
+     `skunkyard-post auth youtube ~/Downloads/client_secret_....json`. A browser opens. Until
+     Google verifies your project's app, Google shows "Google hasn't verified this app": click
+     **Advanced**, then the link to continue. After it signs in, you can delete the JSON file.
+
+Nothing is written to disk: the sign-ins live in the Keychain, as `<prefix>-bluesky`,
+`<prefix>-mastodon`, `<prefix>-youtube`, and `<prefix>-youtube-client`.
+
+## Post
+
+1. **Write the post file.** Copy [`template-post.md`](template-post.md) and fill it in: the video
+   paths, the YouTube title, and three blocks of copy. The headings and the `- Asset:` and
+   `- Vertical cut:` lines must keep their exact wording; `send` reads them.
+2. **Approve it.** A person changes `Approved: no` to `Approved: yes`. `send` refuses any file
+   without that line.
+3. **Check it:** `skunkyard-post check posts/my-post.md` lists what `send` would post to each
+   network, and why it would skip any, with no network calls.
+4. **Send it:** `skunkyard-post send posts/my-post.md`. Each post's link is added to the file's
+   "Where it went" table as it goes up.
+
+If one network fails, `send` carries on with the others and exits with an error that names the
+failed ones. Fix the cause and run `send` again: networks already in "Where it went" are skipped.
+
+Options for `check` and `send`:
+
+- `--network youtube`, `youtube-shorts`, `mastodon`, or `bluesky`: only that network.
+- `--text`: the Short copy alone, with no video, to Mastodon and Bluesky.
+- `--privacy public`, `unlisted`, or `private`: who can see it on YouTube. The default is public.
+
+A `.srt` caption file beside the wide video (`video/my-post.srt` for `video/my-post.mp4`) goes up
+to YouTube as English captions, on the regular video and the Short.
+
+## Limits
+
+- Every upload is marked as not made for kids. If your video is made for kids, don't use version 1.
+- The Short copy can be at most 300 characters for Bluesky and 500 for Mastodon. The count is in
+  code points; Bluesky counts graphemes, so a post with emoji may differ.
+
+## License
+
+Public domain, under [the Unlicense](../LICENSE).

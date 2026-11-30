@@ -1,0 +1,136 @@
+"""skunkyard-post: post an approved post file to YouTube, Bluesky, and Mastodon."""
+
+import argparse
+import getpass
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+from . import __version__, bluesky, mastodon, postfile, settings, youtube
+
+NETWORKS = ["youtube", "youtube-shorts", "mastodon", "bluesky"]
+
+
+@dataclass
+class Job:
+    key: str  # the --network name
+    name: str  # the name in the post file's 'Where it went' table
+    item: str  # the Keychain item that shows the project signed in
+    vertical: bool
+    text_only: bool
+
+
+def plan(text, config, text_only=False, only=None):
+    """What send posts, in order: the default routing of the /post/ page.
+
+    The wide cut goes to YouTube and Mastodon. The vertical cut goes to YouTube Shorts and
+    Bluesky; with no vertical cut, Bluesky gets the wide cut and YouTube Shorts is skipped.
+    --text posts the Short copy alone to Mastodon and Bluesky.
+    """
+    vertical = postfile.has_vertical_cut(text)
+    jobs = []
+    if not text_only:
+        jobs.append(Job("youtube", "YouTube", config.item("youtube"), False, False))
+        if vertical:
+            shorts = Job("youtube-shorts", "YouTube Shorts", config.item("youtube"), True, False)
+            jobs.append(shorts)
+    jobs.append(Job("mastodon", "Mastodon", config.item("mastodon"), False, text_only))
+    jobs.append(Job("bluesky", "Bluesky", config.item("bluesky"), vertical, text_only))
+    return [job for job in jobs if not only or job.key == only]
+
+
+def run(job, post_path, config, privacy):
+    if job.key.startswith("youtube"):
+        return youtube.upload(post_path, config, vertical=job.vertical, privacy=privacy)
+    module = mastodon if job.key == "mastodon" else bluesky
+    return module.post(post_path, config, vertical=job.vertical, text_only=job.text_only)
+
+
+def problem(job, text, config):
+    """Why this job can't post, or None."""
+    if postfile.listed(text, job.name):
+        return "already posted"
+    if not settings.keychain_has(job.item):
+        return f"not signed in; run: skunkyard-post auth {job.key.removesuffix('-shorts')}"
+    try:
+        if job.key.startswith("youtube"):
+            youtube.metadata(text, config.root, job.vertical)
+        else:
+            copy = postfile.short_copy(text)
+            limit = mastodon.MAX_CHARS if job.key == "mastodon" else bluesky.MAX_CHARS
+            if len(copy) > limit:
+                return f"the Short copy is {len(copy)} characters; the limit is {limit}"
+        if not job.text_only:
+            video = postfile.video_path(text, config.root, job.vertical)
+            if not video.is_file():
+                return f"no video file at {video}"
+    except SystemExit as error:
+        return str(error)
+    return None
+
+
+def check(args):
+    config = settings.find(Path(args.post_file).parent)
+    text = Path(args.post_file).read_text()
+    print(f"{args.post_file}: {'approved' if postfile.is_approved(text) else 'NOT approved'}")
+    for job in plan(text, config, args.text, args.network):
+        what = "text" if job.text_only else ("vertical cut" if job.vertical else "wide cut")
+        reason = problem(job, text, config)
+        print(f"  {job.name}: {'skip, ' + reason if reason else 'would post the ' + what}")
+
+
+def send(args):
+    config = settings.find(Path(args.post_file).parent)
+    text = postfile.load_approved(args.post_file)
+    failed = []
+    for job in plan(text, config, args.text, args.network):
+        text = Path(args.post_file).read_text()  # each post adds a row to the file
+        reason = problem(job, text, config)
+        if reason == "already posted" or (reason or "").startswith("not signed in"):
+            print(f"{job.name}: skipped, {reason}.")
+            continue
+        try:
+            run(job, args.post_file, config, args.privacy)
+        except SystemExit as error:
+            print(f"{job.name}: failed: {error}")
+            failed.append(job.name)
+    if failed:
+        sys.exit(f"Failed: {', '.join(failed)}. Fix the cause and run send again.")
+
+
+def auth(args):
+    config = settings.find(Path.cwd())
+    if args.network == "youtube":
+        print('Google shows "Google hasn\'t verified this app". Click Advanced, then the link.')
+        youtube.auth(config, args.client_file)
+        return
+    prompt = "Bluesky app password: " if args.network == "bluesky" else "Mastodon access token: "
+    item = config.item(args.network)
+    settings.keychain_set(item, getpass.getpass(prompt))
+    print(f"Saved to the Keychain as {item}.")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="skunkyard-post", description=__doc__)
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    a = commands.add_parser("auth", help="sign in once per network; run in the project folder")
+    a.add_argument("network", choices=["youtube", "bluesky", "mastodon"])
+    a.add_argument("client_file", nargs="?", help="YouTube only: the OAuth client JSON file")
+    a.set_defaults(func=auth)
+
+    for name, func, text in [
+        ("check", check, "show what send would post, with no network calls"),
+        ("send", send, "post to every network the project has signed in to"),
+    ]:
+        c = commands.add_parser(name, help=text)
+        c.add_argument("post_file")
+        c.add_argument("--network", choices=NETWORKS, help="only this network")
+        c.add_argument("--text", action="store_true", help="the Short copy alone, no video")
+        # YouTube's Required Minimum Functionality: the person chooses who can see the video.
+        c.add_argument("--privacy", choices=["public", "unlisted", "private"], default="public")
+        c.set_defaults(func=func)
+
+    args = parser.parse_args(argv)
+    args.func(args)
