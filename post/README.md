@@ -43,8 +43,8 @@ https://github.com/skunkyard/skunkyard/tags.
    project's sign-ins, so two projects on one machine keep separate accounts. Video paths in post
    files are relative to the folder that holds this file.
 2. **Sign in to each network you use,** from the project folder. Skip any network you don't use;
-   `send` skips networks you haven't signed in to, but exits with an error if that means nothing
-   was posted, or if the one network you named with `--network` isn't signed in.
+   `send` skips networks you haven't signed in to, but exits with an error if that leaves the post on
+   no network at all, or if the one network you named with `--network` isn't signed in.
    - **Bluesky:** in Bluesky, open Settings > Privacy and Security > App Passwords, and create
      one without direct-message access. Then run `skunkyard-post auth bluesky` and paste it.
    - **Mastodon:** on your server, open Preferences > Development > New application. Give it only

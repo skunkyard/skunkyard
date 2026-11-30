@@ -94,8 +94,7 @@ def send(args):
         reason = problem(job, text, config)
         if reason == "already posted" or (reason or "").startswith("not signed in"):
             print(f"{job.name}: skipped, {reason}.")
-            if reason != "already posted":
-                unsigned.append(job.name)
+            (posted if reason == "already posted" else unsigned).append(job.name)
             continue
         try:
             run(job, args.post_file, config, args.privacy)
@@ -105,7 +104,7 @@ def send(args):
             failed.append(job.name)
     if failed:
         sys.exit(f"Failed: {', '.join(failed)}. Fix the cause and run send again.")
-    # Nothing went out because of missing sign-ins, or the one network asked for isn't signed in.
+    # No network has the post because of missing sign-ins, or the one asked for isn't signed in.
     if unsigned and (not posted or args.network):
         sys.exit(f"Not posted: {', '.join(unsigned)} not signed in. Run skunkyard-post auth.")
 

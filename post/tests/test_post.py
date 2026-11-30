@@ -148,6 +148,10 @@ def test_send_fails_when_nothing_is_signed_in(project, monkeypatch, capsys):
     cli.main(["send", str(post)])  # the others posted: an unused network isn't an error
     with pytest.raises(SystemExit, match="Not posted: Bluesky"):
         cli.main(["send", str(post), "--network", "bluesky"])
+    done = POST + "".join(f"| {n} | 2026-11-29 | https://example.com/{i} |\n"
+                          for i, n in enumerate(["YouTube", "YouTube Shorts", "Mastodon"]))
+    post.write_text(done)
+    cli.main(["send", str(post)])  # a rerun on a finished post isn't an error
 
 
 def test_send_refuses_an_unapproved_post(project):
