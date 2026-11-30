@@ -1,7 +1,7 @@
 """Upload to YouTube, as a regular video or a Short.
 
-Every sign-in shows "Google hasn't verified this app" until the project's Google OAuth client
-passes Google's verification. Click Advanced, then the link to continue.
+An External OAuth app shows "Google hasn't verified this app" at each sign-in until Google
+verifies it; click Advanced, then the link to continue. A Personal mode app doesn't (SETUP.md).
 
 The OAuth client and the sign-in token live in the macOS Keychain, as <prefix>-youtube-client
 and <prefix>-youtube; nothing is written to disk. A caption file beside the video

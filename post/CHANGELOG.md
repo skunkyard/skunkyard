@@ -5,6 +5,12 @@
 - `SETUP.md`: creating each account, Google's Personal mode OAuth client for YouTube, signing
   the tool in, and checking the setup, with each step marked for a person or an agent.
 - The README has a section for AI agents, and points to `SETUP.md`.
+- `auth bluesky` and `auth mastodon` refuse an empty answer instead of saving it, so `check` can't
+  report a network as signed in when it isn't. The three `auth` commands are marked as steps a
+  person runs in their own terminal.
+- `check` names a missing `[bluesky] handle` or `[mastodon] server`.
+- `auth youtube` warns about Google's unverified-app screen only as a possibility; Personal mode
+  apps don't show it.
 
 ## 1.0.1, 2026-11-29
 

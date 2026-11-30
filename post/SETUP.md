@@ -15,7 +15,8 @@ when a step doesn't match what you see, read the linked page again.
 
 ## 1. Before you start
 
-1. **Agent:** install the tool, `ffmpeg`, and confirm the version (see the
+1. **Agent:** install [uv](https://docs.astral.sh/uv/getting-started/installation/) if
+   `uv --version` fails, then the tool and `ffmpeg`, and confirm the version (see the
    [README](README.md#install)):
 
    ```sh
@@ -93,18 +94,19 @@ Google verifies it; click **Advanced**, then the link to continue.
 
 ### Sign the tool in
 
-1. **Agent:** from the project's root folder, start the sign-in, with the JSON file's path:
+1. **Person:** in the person's own terminal, from the project's root folder, start the sign-in
+   with the JSON file's path. It opens Google's sign-in in the browser and waits there, so an
+   agent's shell can't run it; in Claude Code, type it with the `!` prefix.
 
    ```sh
    skunkyard-post auth youtube ~/Downloads/client_secret_....json
    ```
 
-   It opens Google's sign-in in the browser and waits.
 2. **Person:** pick the project's Google account. On the consent screen, allow both requests:
    uploading videos and managing captions. The browser then shows a page saying the
    authentication flow has completed.
-3. **Agent:** the terminal prints `Signed in to YouTube. Saved to the Keychain.` Delete the JSON
-   file; the Keychain holds the client now.
+3. **Person:** the terminal prints `Signed in to YouTube. Saved to the Keychain.` Delete the
+   JSON file; the Keychain holds the client now.
 
 Limits, from Google's
 [YouTube Data API overview](https://developers.google.com/youtube/v3/getting-started): a project
@@ -141,8 +143,10 @@ handle = "myproject.bsky.social"
 
 1. **Person:** in Bluesky, open **Settings** > **Privacy and Security** > **App Passwords**, and
    add one named after the tool. Leave direct-message access off: the tool only posts. Copy it.
-2. **Agent:** from the project's root folder, run `skunkyard-post auth bluesky`. **Person:**
-   paste the app password at the prompt. It's saved to the Keychain, never to a file.
+2. **Person:** in the person's own terminal (in Claude Code, with the `!` prefix), from the
+   project's root folder, run `skunkyard-post auth bluesky` and paste the app password at the
+   prompt. It's saved to the Keychain, never to a file. An agent's shell can't answer the
+   prompt, and an empty answer saves nothing.
 
 Limits: a post is 300 characters at most, and Bluesky limits how many videos an account can post
 each day (video tutorial, above).
@@ -153,7 +157,8 @@ each day (video tutorial, above).
 
 Mastodon is many servers, each with its own rules. Read a server's rules before you join:
 `https://<server>/about`, or the rules list at `https://<server>/api/v1/instance/rules`. Some
-servers require disclosing posts made with generative AI; mastodon.social does. Some don't allow
+servers require disclosing posts made with generative AI; mastodon.social's rules say "use of
+generative AI must be disclosed" (its rules list, read 2026-11-29). Some don't allow
 promotional or automated accounts. Pick a server whose rules allow what the project will post.
 
 **Person:**
@@ -172,12 +177,14 @@ server = "https://mastodon.social"
 
 ### Sign the tool in
 
-1. **Person:** in Mastodon, open **Settings** > **Development** > **New application**. Name it
+1. **Person:** in Mastodon's web app, open **Settings**, then **Development** in the sidebar,
+   then **New application**. Name it
    after the tool, uncheck every scope except `write:media` and `write:statuses`, and submit.
    Open the new application and copy **Your access token**. The scopes are listed on Mastodon's
    [OAuth scopes](https://docs.joinmastodon.org/api/oauth-scopes/) page.
-2. **Agent:** from the project's root folder, run `skunkyard-post auth mastodon`. **Person:**
-   paste the token at the prompt. It's saved to the Keychain, never to a file.
+2. **Person:** in the person's own terminal (in Claude Code, with the `!` prefix), from the
+   project's root folder, run `skunkyard-post auth mastodon` and paste the token at the prompt.
+   It's saved to the Keychain, never to a file.
 
 Limits: mastodon.social allows 500 characters a post. Other servers set their own limit, shown
 at `https://<server>/api/v2/instance` as `configuration.statuses.max_characters`; version 1

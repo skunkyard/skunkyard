@@ -154,6 +154,26 @@ def test_send_fails_when_nothing_is_signed_in(project, monkeypatch, capsys):
     cli.main(["send", str(post)])  # a rerun on a finished post isn't an error
 
 
+def test_auth_refuses_an_empty_secret(project, monkeypatch):
+    root, _ = project
+    monkeypatch.chdir(root)
+    monkeypatch.setattr("getpass.getpass", lambda prompt: "  ")
+    saved = []
+    monkeypatch.setattr(settings, "keychain_set", lambda *a: saved.append(a))
+    with pytest.raises(SystemExit, match="nothing was saved"):
+        cli.main(["auth", "bluesky"])
+    assert saved == []
+
+
+def test_check_names_a_missing_setting(project, monkeypatch):
+    root, post = project
+    (root / "skunkyard-post.toml").write_text('keychain_prefix = "demo"\n')
+    monkeypatch.setattr(settings, "keychain_has", lambda item: True)
+    config = settings.find(post.parent)
+    job = next(j for j in cli.plan(POST, config) if j.key == "mastodon")
+    assert cli.problem(job, POST, config) == "skunkyard-post.toml has no [mastodon] server"
+
+
 def test_send_refuses_an_unapproved_post(project):
     _, post = project
     post.write_text(TEMPLATE)

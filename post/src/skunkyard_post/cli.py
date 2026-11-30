@@ -50,6 +50,10 @@ def problem(job, text, config):
     """Why this job can't post, or None."""
     if postfile.listed(text, job.name):
         return "already posted"
+    if job.key == "bluesky" and not config.bluesky_handle:
+        return "skunkyard-post.toml has no [bluesky] handle"
+    if job.key == "mastodon" and not config.mastodon_server:
+        return "skunkyard-post.toml has no [mastodon] server"
     if not settings.keychain_has(job.item):
         return f"not signed in; run: skunkyard-post auth {job.key.removesuffix('-shorts')}"
     try:
@@ -112,12 +116,16 @@ def send(args):
 def auth(args):
     config = settings.find(Path.cwd())
     if args.network == "youtube":
-        print('Google shows "Google hasn\'t verified this app". Click Advanced, then the link.')
+        print('If Google shows "Google hasn\'t verified this app" (an External app Google hasn\'t')
+        print("verified), click Advanced, then the link to continue.")
         youtube.auth(config, args.client_file)
         return
     prompt = "Bluesky app password: " if args.network == "bluesky" else "Mastodon access token: "
     item = config.item(args.network)
-    settings.keychain_set(item, getpass.getpass(prompt))
+    secret = getpass.getpass(prompt).strip()
+    if not secret:  # an empty item would make check report the network as signed in
+        sys.exit("Nothing was entered, so nothing was saved. Run this in your own terminal.")
+    settings.keychain_set(item, secret)
     print(f"Saved to the Keychain as {item}.")
 
 

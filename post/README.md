@@ -23,7 +23,9 @@ If a person pointed you here to set up posting for their project:
 1. Read this README, then [`SETUP.md`](SETUP.md), before you run anything.
 2. Do the steps marked **Agent** in `SETUP.md` yourself. For each step marked **Person**, tell
    the person exactly what to open and click, and wait until they say it's done. Never create
-   accounts, type passwords, or approve a post yourself.
+   accounts, type passwords, or approve a post yourself. The three `skunkyard-post auth`
+   commands are Person steps: they wait for a password or a browser sign-in, which your shell
+   can't give them. In Claude Code, the person runs them with the `!` prefix.
 3. Write the project's own posting steps in its repository: where its post files live, the tag
    it installs, and the `check` then `send` commands.
 4. Only a person sets `Approved: yes`. Run `send` only on a file that says so.
@@ -88,7 +90,8 @@ Options for `check` and `send`:
 - `--text`: the Short copy alone, with no video, to Mastodon and Bluesky.
 - `--privacy public`, `unlisted`, or `private`: who can see it on YouTube. The default is public.
 
-A `.srt` caption file beside the wide video (`video/my-post.srt` for `video/my-post.mp4`) goes up
+If a caption upload fails, `send` prints a message and still counts the video as posted; add the
+`.srt` in YouTube Studio. A `.srt` caption file beside the wide video (`video/my-post.srt` for `video/my-post.mp4`) goes up
 to YouTube as English captions, on the regular video and the Short. For the Short to find it,
 name the vertical cut after the wide one with `-vertical` added: `video/my-post-vertical.mp4`.
 
