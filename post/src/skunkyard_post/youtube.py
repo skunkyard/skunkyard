@@ -116,6 +116,10 @@ def upload(post_path, settings, vertical=False, privacy="public"):
         },
         "status": {"privacyStatus": privacy, "selfDeclaredMadeForKids": False},
     }
+    if postfile.altered_or_synthetic(text):
+        # YouTube's "realistic Altered or Synthetic content" disclosure (videos resource,
+        # status.containsSyntheticMedia); YouTube then labels the video for viewers.
+        body["status"]["containsSyntheticMedia"] = True
     request = youtube.videos().insert(
         part="snippet,status", body=body, media_body=MediaFileUpload(str(video), resumable=True)
     )

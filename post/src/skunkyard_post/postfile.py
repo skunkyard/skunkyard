@@ -42,6 +42,11 @@ def video_path(text, root, vertical):
     return Path(root) / path
 
 
+def altered_or_synthetic(text):
+    """True when the post file says '- Altered or synthetic: yes' (YouTube's disclosure)."""
+    return re.search(r"^- Altered or synthetic: yes\b", text, re.MULTILINE | re.IGNORECASE) is not None
+
+
 def youtube_title(text):
     title = re.search(r"^- YouTube title: (.+)$", text, re.MULTILINE) or re.search(
         r"^# (.+)$", text, re.MULTILINE

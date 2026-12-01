@@ -7,6 +7,7 @@ Approved: no
 - Asset: `video/my-post.mp4`, the wide cut (16:9).
 - Vertical cut: `video/my-post-vertical.mp4`, the vertical cut (9:16). Optional.
 - YouTube title: Title of the post
+- Altered or synthetic: no (yes if YouTube's rule requires the disclosure; see the README)
 
 ## Copy
 

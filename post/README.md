@@ -5,7 +5,7 @@ a person approves it by changing one line, and `skunkyard-post send` uploads it 
 project has signed in. It writes each post's link back into the file, and it won't post the same
 thing twice.
 
-Version 1.0.2. What changed in each version is in [`CHANGELOG.md`](CHANGELOG.md). Report a
+Version 1.0.3. What changed in each version is in [`CHANGELOG.md`](CHANGELOG.md). Report a
 problem at https://github.com/skunkyard/skunkyard/issues: say the version
 (`skunkyard-post --version`), the network, the command, and the error.
 
@@ -44,7 +44,7 @@ If a person pointed you here to set up posting for their project:
 Install a tagged version from GitHub. This puts the `skunkyard-post` command on your path:
 
 ```sh
-uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.0.2#subdirectory=post"
+uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.0.3#subdirectory=post"
 ```
 
 To add it to a Python project instead, use `uv add` with the same address.
@@ -81,6 +81,9 @@ Nothing is written to disk: the sign-ins live in the macOS Keychain, as `<prefix
 4. **Send it:** `skunkyard-post send posts/my-post.md`. Each post's link is added to the file's
    "Where it went" table as it goes up.
 
+Links go out exactly as written in the post file. To track them, such as with UTM tags, put the
+tagged links in the copy itself; the tool doesn't add or change any link.
+
 If one network fails, `send` carries on with the others and exits with an error that names the
 failed ones. Fix the cause and run `send` again: networks already in "Where it went" are skipped.
 
@@ -90,14 +93,47 @@ Options for `check` and `send`:
 - `--text`: the Short copy alone, with no video, to Mastodon and Bluesky.
 - `--privacy public`, `unlisted`, or `private`: who can see it on YouTube. The default is public.
 
-If a caption upload fails, `send` prints a message and still counts the video as posted; add the
-`.srt` in YouTube Studio. A `.srt` caption file beside the wide video (`video/my-post.srt` for `video/my-post.mp4`) goes up
-to YouTube as English captions, on the regular video and the Short. For the Short to find it,
-name the vertical cut after the wide one with `-vertical` added: `video/my-post-vertical.mp4`.
+## Videos
+
+The tool posts videos; it doesn't make them. Each post needs:
+
+- **A wide cut,** 16:9, such as 1280 × 720, as `.mp4`.
+- **A vertical cut,** 9:16, such as 1080 × 1920, named after the wide one with `-vertical` added:
+  `video/my-post-vertical.mp4` for `video/my-post.mp4`. Optional; without it, YouTube Shorts is
+  skipped and Bluesky gets the wide cut.
+- **Captions, optional:** a `.srt` file beside the wide cut, `video/my-post.srt`. It goes up to
+  YouTube as English captions on the regular video and the Short. SRT is plain text: a number,
+  the start and end times (`00:00:01,500 --> 00:00:04,000`), the line, then a blank line, for
+  each caption ([SubRip format](https://en.wikipedia.org/wiki/SubRip#Format)). If a caption
+  upload fails, `send` prints a message and still counts the video as posted; add the `.srt` in
+  YouTube Studio.
+
+Each network's video limits, from its own pages, checked 2026-11-30:
+
+| network | length | file size | source |
+|---|---|---|---|
+| YouTube | 15 minutes, or longer once the account is verified | 256 GB or 12 hours, whichever is less | [upload videos longer than 15 minutes](https://support.google.com/youtube/answer/71673) |
+| YouTube Shorts | 3 minutes, square or vertical | as YouTube | [Shorts up to three minutes](https://support.google.com/youtube/answer/15424877) |
+| Bluesky | 10 minutes | 300 MB; the account's email must be verified, and video posts per day are limited | the app's `VIDEO_MAX_DURATION_MS` and `VIDEO_MAX_SIZE_MB` in [`constants.ts`](https://github.com/bluesky-social/social-app/blob/main/src/lib/constants.ts), and the [video tutorial](https://github.com/bluesky-social/bsky-docs/blob/main/docs/tutorials/video.mdx) |
+| Mastodon | set by the server | mastodon.social: 103,809,024 bytes (about 99 MB), up to 120 frames a second | the server's `configuration.media_attachments` at `https://<server>/api/v2/instance` |
+
+Skunk Yard's videos, MP4 files with H.264 video and AAC audio, post to all four.
+
+### AI disclosure on YouTube
+
+YouTube requires a disclosure for content that "seems realistic" and was made or changed with
+AI: it "makes a real person appear to say or do something they didn't do", "alters footage of a
+real event or place", "generates a realistic scene that didn't actually occur", or "creates music
+that's the main focus of the video". Animation, clearly unrealistic scenes, and AI help with
+scripts don't need it ([YouTube's rule](https://support.google.com/youtube/answer/14328491)).
+When a video needs it, set `- Altered or synthetic: yes` in the post file; `send` then sets
+YouTube's `containsSyntheticMedia` and YouTube labels the video. The project decides; the tool
+doesn't judge the video.
 
 ## Limits
 
 - Every upload is marked as not made for kids. If your video is made for kids, don't use version 1.
+- Bluesky and Mastodon have no disclosure field; say in the copy when a server's rules ask for one.
 - The Short copy can be at most 300 characters for Bluesky and 500 for Mastodon. The count is in
   code points; Bluesky counts graphemes, so a post with emoji may differ.
 

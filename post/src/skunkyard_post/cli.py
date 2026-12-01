@@ -84,6 +84,8 @@ def check(args):
     for job in jobs:
         what = "text" if job.text_only else ("vertical cut" if job.vertical else "wide cut")
         reason = problem(job, text, config)
+        if not reason and job.key.startswith("youtube") and postfile.altered_or_synthetic(text):
+            what += ", marked as altered or synthetic"
         print(f"  {job.name}: {'skip, ' + reason if reason else 'would post the ' + what}")
 
 

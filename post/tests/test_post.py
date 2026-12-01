@@ -49,6 +49,11 @@ def test_youtube_metadata_for_a_video_and_a_short(tmp_path):
     assert vertical == tmp_path / "video/my-post-vertical.mp4"
 
 
+def test_altered_or_synthetic_is_off_unless_the_file_says_yes():
+    assert not postfile.altered_or_synthetic(POST)
+    assert postfile.altered_or_synthetic(POST.replace("Altered or synthetic: no", "Altered or synthetic: yes"))
+
+
 def test_record_adds_a_row_to_where_it_went():
     text = postfile.record(POST, "YouTube Shorts", "https://youtu.be/abc", "2026-11-29")
     assert text.endswith("|---|---|---|\n| YouTube Shorts | 2026-11-29 | https://youtu.be/abc |\n")

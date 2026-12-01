@@ -21,7 +21,7 @@ when a step doesn't match what you see, read the linked page again.
 
    ```sh
    brew install ffmpeg
-   uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.0.2#subdirectory=post"
+   uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.0.3#subdirectory=post"
    skunkyard-post --version
    ```
 
@@ -38,6 +38,9 @@ YouTube needs two things: a channel, and a Google Cloud OAuth client that lets t
 to it. Use the same Google account for both.
 
 ### Create the channel
+
+If the project already has a channel, skip to [Create the OAuth client](#create-the-oauth-client),
+signed in with the account that owns the channel.
 
 **Person,** following YouTube's
 [Create a YouTube channel](https://support.google.com/youtube/answer/1646861) page:
@@ -119,6 +122,9 @@ caption files a day. A full `send` with both cuts and captions uses 2 uploads an
 
 ### Create the account
 
+If the project already has a Bluesky account, skip to [Sign the tool in](#sign-the-tool-in-1)
+and give the tool its own app password; make sure the account's email is verified.
+
 **Person:**
 
 1. Sign up at [bsky.app](https://bsky.app) with the project's email, and confirm the email
@@ -153,6 +159,9 @@ each day (video tutorial, above).
 ## 4. Mastodon
 
 ### Choose a server and create the account
+
+If the project already has a Mastodon account, put its server in `skunkyard-post.toml` (below)
+and skip to [Sign the tool in](#sign-the-tool-in-2) to give the tool its own access token.
 
 Mastodon is many servers, each with its own rules. Read a server's rules before you join:
 `https://<server>/about`, or the rules list at `https://<server>/api/v1/instance/rules`. Some
@@ -197,8 +206,13 @@ checks against 500.
 2. Run `skunkyard-post check <post file>`. Each network you set up says "would post"; any other
    says "not signed in". Fix anything else it reports.
 3. **Person:** read the post file and change it to `Approved: yes` when it's right.
-4. Run `skunkyard-post send <post file>`. To try YouTube without a public video first, add
-   `--network youtube --privacy unlisted`.
+4. Run `skunkyard-post send <post file>`.
+
+To try a network before the real post, use a separate test post file: copy the post file to a
+name like `test-post.md`, and run `skunkyard-post send test-post.md --network youtube --privacy
+unlisted`. Don't test with the real post file. Its "Where it went" table records the test, so a
+later `send` skips YouTube, and the unlisted test stays the only upload. Delete the test video in
+YouTube Studio afterward.
 
 If something fails, report it at https://github.com/skunkyard/skunkyard/issues with the version,
 the network, the command, and the error, with any keys or tokens removed.
