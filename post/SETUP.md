@@ -206,13 +206,12 @@ checks against 500.
 2. Run `skunkyard-post check <post file>`. Each network you set up says "would post"; any other
    says "not signed in". Fix anything else it reports.
 3. **Person:** read the post file and change it to `Approved: yes` when it's right.
-4. Run `skunkyard-post send <post file>`.
-
-To try a network before the real post, use a separate test post file: copy the post file to a
-name like `test-post.md`, and run `skunkyard-post send test-post.md --network youtube --privacy
-unlisted`. Don't test with the real post file. Its "Where it went" table records the test, so a
-later `send` skips YouTube, and the unlisted test stays the only upload. Delete the test video in
-YouTube Studio afterward.
+4. Optional, to try a network before the real post: copy the post file, before any `send`, to a
+   name like `test-post.md`, and run `skunkyard-post send test-post.md --network youtube
+   --privacy unlisted`. Don't test with the real post file: its "Where it went" table records the
+   test, so a later `send` skips YouTube, and the unlisted test stays the only upload. Delete the
+   test video in YouTube Studio afterward.
+5. Run `skunkyard-post send <post file>`.
 
 If something fails, report it at https://github.com/skunkyard/skunkyard/issues with the version,
 the network, the command, and the error, with any keys or tokens removed.

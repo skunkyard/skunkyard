@@ -98,13 +98,13 @@ Options for `check` and `send`:
 The tool posts videos; it doesn't make them. Each post needs:
 
 - **A wide cut,** 16:9, such as 1280 × 720, as `.mp4`.
-- **A vertical cut,** 9:16, such as 1080 × 1920, named after the wide one with `-vertical` added:
-  `video/my-post-vertical.mp4` for `video/my-post.mp4`. Optional; without it, YouTube Shorts is
-  skipped and Bluesky gets the wide cut.
+- **A vertical cut,** 9:16, such as 1080 × 1920. Optional; without it, YouTube Shorts is skipped
+  and Bluesky gets the wide cut. Name it after the wide one with `-vertical` added, such as
+  `video/my-post-vertical.mp4` for `video/my-post.mp4`, so the Short gets the same captions.
 - **Captions, optional:** a `.srt` file beside the wide cut, `video/my-post.srt`. It goes up to
   YouTube as English captions on the regular video and the Short. SRT is plain text: a number,
   the start and end times (`00:00:01,500 --> 00:00:04,000`), the line, then a blank line, for
-  each caption ([SubRip format](https://en.wikipedia.org/wiki/SubRip#Format)). If a caption
+  each caption. If a caption
   upload fails, `send` prints a message and still counts the video as posted; add the `.srt` in
   YouTube Studio.
 
