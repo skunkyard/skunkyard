@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.0, 2026-12-04
+
+From projecttd's second read:
+
+- `skunkyard-post render` makes the wide cut, the vertical cut, and the `.srt` from a JSON video
+  script: a Kokoro voice, captions, pictures from images or web pages, a logo, colors, music at a
+  set level, and an end card. It needs the new `render` extra.
+- A slide's `caption` can differ from its spoken `say` line, for names the voice reads wrong.
+- A `**Bluesky:**` or `**Mastodon:**` copy block in a post file replaces the Short copy for that
+  network only.
+- `example/` is a reference project that runs render, check, and send end to end.
+
 ## 1.0.3, 2026-11-30
 
 From projecttd's first read:

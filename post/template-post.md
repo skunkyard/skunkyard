@@ -22,6 +22,9 @@ Approved: no
 >
 > https://example.com/my-page/
 
+<!-- Optional: a **Bluesky:** or **Mastodon:** block here replaces the Short copy for that
+network only, such as for a disclosure one server's rules require. -->
+
 **Video networks (Shorts caption):**
 
 > The YouTube description for the vertical cut.

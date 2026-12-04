@@ -1,0 +1,8 @@
+# A reference project's settings. Copy this layout into your own project and change the values.
+keychain_prefix = "example"
+
+[bluesky]
+handle = "example.bsky.social"
+
+[mastodon]
+server = "https://mastodon.social"

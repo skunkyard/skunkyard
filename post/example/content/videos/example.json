@@ -1,0 +1,12 @@
+{
+  "voice": "am_michael",
+  "colors": {"background": "#f4f1ea", "caption": "#16324f", "caption_text": "#ffffff"},
+  "credits": ["brought to you by example.com"],
+  "slides": [
+    {"say": "This is a reference project for skunkyard-post. One script makes both video cuts and the captions."},
+    {"say": "Each slide pairs a spoken line with a picture. This one is an HTML page, captured in a headless browser.",
+     "page": "slide-1.html"},
+    {"say": "Spoken text and caption text can differ, so the voice says example dot com while the caption shows the address.",
+     "caption": "The voice says the name; the caption shows example.com."}
+  ]
+}

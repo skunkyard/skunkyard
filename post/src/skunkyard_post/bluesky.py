@@ -117,7 +117,7 @@ def post(post_path, settings, vertical=False, text_only=False):
         sys.exit(f"{path} already lists a Bluesky post.")
     if not settings.bluesky_handle:
         sys.exit("skunkyard-post.toml has no [bluesky] handle.")
-    body = postfile.short_copy(text)
+    body = postfile.short_copy(text, "Bluesky")
     if len(body) > MAX_CHARS:
         sys.exit(f"The Short copy is {len(body)} characters; Bluesky allows {MAX_CHARS}.")
     video = None if text_only else postfile.video_path(text, settings.root, vertical)

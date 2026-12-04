@@ -23,7 +23,11 @@ def blockquote_after(text, label):
     return "\n".join(lines).strip()
 
 
-def short_copy(text):
+def short_copy(text, network=None):
+    """The network's own copy block (**Bluesky:** or **Mastodon:**) if the file has one, else
+    the Short copy."""
+    if network and re.search(rf"^\*\*{network}[^\n]*\*\*\n+>", text, re.MULTILINE):
+        return blockquote_after(text, network)
     return blockquote_after(text, "Short")
 
 
@@ -44,7 +48,8 @@ def video_path(text, root, vertical):
 
 def altered_or_synthetic(text):
     """True when the post file says '- Altered or synthetic: yes' (YouTube's disclosure)."""
-    return re.search(r"^- Altered or synthetic: yes\b", text, re.MULTILINE | re.IGNORECASE) is not None
+    line = re.search(r"^- Altered or synthetic: yes\b", text, re.MULTILINE | re.IGNORECASE)
+    return line is not None
 
 
 def youtube_title(text):

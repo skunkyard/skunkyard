@@ -61,7 +61,7 @@ def problem(job, text, config):
         if job.key.startswith("youtube"):
             youtube.metadata(text, config.root, job.vertical)
         else:
-            copy = postfile.short_copy(text)
+            copy = postfile.short_copy(text, job.name)
             limit = mastodon.MAX_CHARS if job.key == "mastodon" else bluesky.MAX_CHARS
             if len(copy) > limit:
                 return f"the Short copy is {len(copy)} characters; the limit is {limit}"
@@ -132,6 +132,12 @@ def auth(args):
     print(f"Saved to the Keychain as {item}.")
 
 
+def render_script(args):
+    from . import render  # imported here: it needs the render extra, which send doesn't
+
+    render.render(args.script)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="skunkyard-post", description=__doc__)
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -153,6 +159,10 @@ def main(argv=None):
         # YouTube's Required Minimum Functionality: the person chooses who can see the video.
         c.add_argument("--privacy", choices=["public", "unlisted", "private"], default="public")
         c.set_defaults(func=func)
+
+    r = commands.add_parser("render", help="make both cuts and the .srt from a video script")
+    r.add_argument("script", help="the video script, a .json file; outputs go next to it")
+    r.set_defaults(func=render_script)
 
     args = parser.parse_args(argv)
     args.func(args)

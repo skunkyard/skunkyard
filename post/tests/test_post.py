@@ -197,3 +197,54 @@ def test_send_refuses_an_unapproved_post(project):
     post.write_text(TEMPLATE)
     with pytest.raises(SystemExit, match="isn't approved"):
         cli.main(["send", str(post)])
+
+
+def test_each_network_can_have_its_own_copy():
+    own = POST.replace(
+        "**Long (YouTube description):**",
+        "**Mastodon:**\n\n> Narrated with an AI voice.\n\n**Long (YouTube description):**",
+    )
+    assert postfile.short_copy(own, "Mastodon") == "Narrated with an AI voice."
+    assert postfile.short_copy(own, "Bluesky") == postfile.short_copy(POST)
+
+
+def test_render_script_checks_its_inputs(tmp_path):
+    from skunkyard_post import render
+
+    script = tmp_path / "v.json"
+    script.write_text('{"slides": [{"say": "Hi", "image": "missing.png"}]}')
+    with pytest.raises(SystemExit, match="no file at"):
+        render.load(script)
+    script.write_text('{"slides": [{"caption": "no line"}]}')
+    with pytest.raises(SystemExit, match="slide 1 has no"):
+        render.load(script)
+    (tmp_path / "m.ogg").write_bytes(b"x")
+    script.write_text('{"music": {"file": "m.ogg", "level": 2}, "slides": [{"say": "Hi"}]}')
+    with pytest.raises(SystemExit, match="music level"):
+        render.load(script)
+    script.write_text('{"slides": [{"say": "Hi", "page": "https://example.com/"}]}')
+    loaded = render.load(script)
+    assert loaded["voice"] == "am_michael" and loaded["colors"]["background"] == "#f6efd9"
+
+
+def test_render_timeline_and_captions(tmp_path):
+    from skunkyard_post import render
+
+    starts, durations, total = render.timeline([2.0, 3.0], credits=["x"])
+    assert starts == pytest.approx([0.3, 3.2]) and durations == pytest.approx([2.9, 3.9])
+    assert total == pytest.approx(10.8)
+    render.srt(tmp_path / "v.srt", ["One", "Two"], starts, [2.0, 3.0])
+    assert (tmp_path / "v.srt").read_text().startswith("1\n00:00:00,300 --> 00:00:02,300\nOne\n")
+
+
+def test_render_frames_fit_each_cut(tmp_path):
+    from PIL import Image
+    from skunkyard_post import render
+
+    script = dict(render.DEFAULTS)
+    if not Path(script["font"]).exists():
+        pytest.skip("no Arial Black on this machine")
+    for layout, size in (("wide", (1280, 720)), ("vertical", (1080, 1920))):
+        out = tmp_path / f"{layout}.png"
+        render.frame(script, layout, None, "A caption long enough to wrap onto more rows " * 3, out)
+        assert Image.open(out).size == size

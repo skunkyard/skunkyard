@@ -59,7 +59,7 @@ def post(post_path, settings, vertical=False, text_only=False):
     server = settings.mastodon_server
     if not server:
         sys.exit("skunkyard-post.toml has no [mastodon] server.")
-    body = postfile.short_copy(text)
+    body = postfile.short_copy(text, "Mastodon")
     if len(body) > MAX_CHARS:
         sys.exit(f"The Short copy is {len(body)} characters; Mastodon allows {MAX_CHARS}.")
     video = None if text_only else postfile.video_path(text, settings.root, vertical)

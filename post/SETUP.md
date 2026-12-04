@@ -21,11 +21,13 @@ when a step doesn't match what you see, read the linked page again.
 
    ```sh
    brew install ffmpeg
-   uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.0.3#subdirectory=post"
+   uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.1.0#subdirectory=post"
    skunkyard-post --version
    ```
 
    If the shell can't find `skunkyard-post`, run `uv tool update-shell` and open a new terminal.
+   To make videos with `skunkyard-post render` too, install with the render extra instead
+   ([Make the video](README.md#make-the-video)).
 2. **Person:** choose one email address for the project's accounts, and a password manager to
    keep each password and recovery code in.
 3. **Agent:** copy [`skunkyard-post.example.toml`](skunkyard-post.example.toml) to the project's

@@ -5,7 +5,7 @@ a person approves it by changing one line, and `skunkyard-post send` uploads it 
 project has signed in. It writes each post's link back into the file, and it won't post the same
 thing twice.
 
-Version 1.0.3. What changed in each version is in [`CHANGELOG.md`](CHANGELOG.md). Report a
+Version 1.1.0. What changed in each version is in [`CHANGELOG.md`](CHANGELOG.md). Report a
 problem at https://github.com/skunkyard/skunkyard/issues: say the version
 (`skunkyard-post --version`), the network, the command, and the error.
 
@@ -44,7 +44,7 @@ If a person pointed you here to set up posting for their project:
 Install a tagged version from GitHub. This puts the `skunkyard-post` command on your path:
 
 ```sh
-uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.0.3#subdirectory=post"
+uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.1.0#subdirectory=post"
 ```
 
 To add it to a Python project instead, use `uv add` with the same address.
@@ -81,6 +81,11 @@ Nothing is written to disk: the sign-ins live in the macOS Keychain, as `<prefix
 4. **Send it:** `skunkyard-post send posts/my-post.md`. Each post's link is added to the file's
    "Where it went" table as it goes up.
 
+To give Bluesky or Mastodon its own text, add a `**Bluesky:**` or `**Mastodon:**` copy block to
+the post file, written like the Short block. That network posts its own block, and the other
+keeps the Short copy. Use it for a line one network's rules ask for, such as an AI disclosure on a
+Mastodon server that requires one.
+
 Links go out exactly as written in the post file. To track them, such as with UTM tags, put the
 tagged links in the copy itself; the tool doesn't add or change any link.
 
@@ -95,7 +100,8 @@ Options for `check` and `send`:
 
 ## Videos
 
-The tool posts videos; it doesn't make them. Each post needs:
+`skunkyard-post render` can make the cuts and captions ([Make the video](#make-the-video)), or
+bring your own. Each post needs:
 
 - **A wide cut,** 16:9, such as 1280 × 720, as `.mp4`.
 - **A vertical cut,** 9:16, such as 1080 × 1920. Optional; without it, YouTube Shorts is skipped
@@ -129,6 +135,62 @@ scripts don't need it ([YouTube's rule](https://support.google.com/youtube/answe
 When a video needs it, set `- Altered or synthetic: yes` in the post file; `send` then sets
 YouTube's `containsSyntheticMedia` and YouTube labels the video. The project decides; the tool
 doesn't judge the video.
+
+## Make the video
+
+`skunkyard-post render <script>.json` turns a video script into both cuts and the captions. Each
+slide's line is read aloud by the [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) voice model
+(Apache 2.0), shown as a caption, and paired with a picture. Music plays under the voice and
+ducks while it speaks. It writes `<script>.mp4` (1280 × 720), `<script>-vertical.mp4`
+(1080 × 1920), and `<script>.srt` next to the script, ready for a post file.
+
+It needs more than `send` does:
+
+- Install with the render extra and Python 3.12, which Kokoro needs:
+
+  ```sh
+  uv tool install --python 3.12 "skunkyard-post[render] @ git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.1.0#subdirectory=post"
+  ```
+
+  The first render downloads the voice model and an English language model.
+- `ffmpeg` (`brew install ffmpeg`).
+- Google Chrome, for slides that show a web page or an HTML file. Set `CHROME` to its path if
+  it isn't in `/Applications`.
+
+A script is a JSON file. Paths in it are relative to the script's own folder:
+
+```json
+{
+  "voice": "am_michael",
+  "colors": {"background": "#f4f1ea", "caption": "#16324f", "caption_text": "#ffffff"},
+  "logo": "brand/logo.png",
+  "font": "/System/Library/Fonts/Supplemental/Arial Black.ttf",
+  "music": {"file": "music/track.mp3", "level": 0.12},
+  "credits": ["brought to you by example.com", "Music: Track by Artist, CC0"],
+  "slides": [
+    {"say": "The line the voice reads, and the caption."},
+    {"say": "A page, captured in a headless browser.", "page": "slides/rankings.html"},
+    {"say": "An image file.", "image": "slides/chart.png"},
+    {"say": "Project T D dot com", "caption": "projecttd.com"}
+  ]
+}
+```
+
+- **`slides`,** required. Each has `say`, the line the voice reads. `caption` shows different
+  text on screen and in the `.srt`, for names the voice reads wrong. `page` (a URL or an HTML
+  file) or `image` (a PNG or JPEG) is the picture; with neither, the slide shows the caption
+  alone.
+- **`voice`:** a Kokoro voice name, such as `am_michael` (the default) or `am_onyx`.
+- **`music`:** a track and its `level` under the voice, from 0 to 1; 0.175 if left out. Check
+  the track's license allows use in a video.
+- **`colors`, `logo`, `font`, and `credits`** are optional. `credits` adds a 4-second end card.
+
+To change the voice's pronunciation everywhere, have whatever writes the script put the spoken
+form in `say` and the written form in `caption`.
+
+The [`example/`](example/) folder is a small project that runs end to end: render, check, and
+send. It shows a layout that works: video scripts and their outputs together, outputs kept out of
+git, and post files in git.
 
 ## Limits
 

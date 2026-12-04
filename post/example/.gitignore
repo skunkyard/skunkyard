@@ -1,0 +1,3 @@
+# Rendered outputs: rebuild them with skunkyard-post render, and back them up outside git.
+content/videos/*.mp4
+content/videos/*.srt
