@@ -246,5 +246,7 @@ def test_render_frames_fit_each_cut(tmp_path):
         pytest.skip("no Arial Black on this machine")
     for layout, size in (("wide", (1280, 720)), ("vertical", (1080, 1920))):
         out = tmp_path / f"{layout}.png"
-        render.frame(script, layout, None, "A caption long enough to wrap onto more rows " * 3, out)
+        render.frame(script, layout, None, "A caption long enough to wrap onto rows " * 2, out)
         assert Image.open(out).size == size
+    with pytest.raises(SystemExit, match="too long"):
+        render.frame(script, "wide", None, "Far too long a caption " * 20, tmp_path / "x.png")

@@ -2,7 +2,7 @@
 keychain_prefix = "example"
 
 [bluesky]
-handle = "example.bsky.social"
+handle = "handle.example.com"  # placeholder: your own handle
 
 [mastodon]
-server = "https://mastodon.social"
+server = "https://mastodon.example"  # placeholder: your own server

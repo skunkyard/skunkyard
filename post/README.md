@@ -171,7 +171,7 @@ A script is a JSON file. Paths in it are relative to the script's own folder:
     {"say": "The line the voice reads, and the caption."},
     {"say": "A page, captured in a headless browser.", "page": "slides/rankings.html"},
     {"say": "An image file.", "image": "slides/chart.png"},
-    {"say": "Project T D dot com", "caption": "projecttd.com"}
+    {"say": "Example dot com", "caption": "example.com"}
   ]
 }
 ```
@@ -181,9 +181,13 @@ A script is a JSON file. Paths in it are relative to the script's own folder:
   file) or `image` (a PNG or JPEG) is the picture; with neither, the slide shows the caption
   alone.
 - **`voice`:** a Kokoro voice name, such as `am_michael` (the default) or `am_onyx`.
-- **`music`:** a track and its `level` under the voice, from 0 to 1; 0.175 if left out. Check
+- **`music`:** a track and its `level` under the voice, above 0 and at most 1; 0.175 if left
+  out. Check
   the track's license allows use in a video.
 - **`colors`, `logo`, `font`, and `credits`** are optional. `credits` adds a 4-second end card.
+  The default font is a macOS system font, Arial Black.
+- A caption that won't fit its box stops the render with a message: about 150 characters in the
+  wide cut. Shorten it, or split the slide.
 
 To change the voice's pronunciation everywhere, have whatever writes the script put the spoken
 form in `say` and the written form in `caption`.

@@ -49,7 +49,10 @@ def load(path):
             slide["page"] = _exists(here / slide["page"], path).resolve().as_uri()
     if "logo" in script:
         script["logo"] = _exists(here / script["logo"], path)
+    script["font"] = _exists(here / script["font"], path)  # an absolute path stays as it is
     if music := script.get("music"):
+        if "file" not in music:
+            sys.exit(f"{path}: music needs a \"file\".")
         music["file"] = _exists(here / music["file"], path)
         level = music.setdefault("level", 0.175)
         if not 0 < level <= 1:
@@ -111,6 +114,9 @@ def frame(script, layout, picture, caption, out):
         x0, y0, x1, y1 = spec["caption"]
         rows = wrap(draw, caption, font, x1 - x0 - 2 * spec["text"])
         line = int(spec["text"] * 1.3)
+        if line * len(rows) > y1 - y0 - spec["text"]:
+            sys.exit(f"This caption is too long for the {layout} cut's caption box; shorten it: "
+                     f"{caption[:60]}...")
         draw.rounded_rectangle(spec["caption"], 18, fill=colors["caption"])
         top = y0 + (y1 - y0 - line * len(rows)) // 2
         for i, row in enumerate(rows):
@@ -146,11 +152,16 @@ def _paste(image, picture, box):
 def capture(url, out):
     """A 1280 × 720 screenshot of a web page or HTML file, with headless Chrome."""
     chrome = os.environ.get("CHROME", CHROME)
-    subprocess.run(
-        [chrome, "--headless=new", "--hide-scrollbars", "--window-size=1280,720",
-         f"--screenshot={out}", url],
-        check=True, capture_output=True,
-    )  # fmt: skip
+    try:
+        subprocess.run(
+            [chrome, "--headless=new", "--hide-scrollbars", "--window-size=1280,720",
+             f"--screenshot={out}", url],
+            check=True, capture_output=True, text=True,
+        )  # fmt: skip
+    except FileNotFoundError:
+        sys.exit(f"No Chrome at {chrome}. Install Google Chrome, or set CHROME to its path.")
+    except subprocess.CalledProcessError as error:
+        sys.exit(f"Chrome couldn't capture {url}: {error.stderr.strip()[-300:]}")
 
 
 def narrate(lines, voice, out):
@@ -168,14 +179,17 @@ def narrate(lines, voice, out):
     return lengths
 
 
-def mix(script, starts, total, voices, out):
-    """The voice track, with the music under it ducking while the voice speaks."""
+def mix(script, starts, total, voices, out, voice_end):
+    """The voice track, with the music under it ducking while the voice speaks. The fade-out
+    starts after the last line ends."""
     inputs = [x for v in voices for x in ("-i", str(v))]
     n = len(voices)
     graph = [f"[{i}:a]adelay={int(s * 1000)}:all=1[s{i}]" for i, s in enumerate(starts)]
     graph.append("".join(f"[s{i}]" for i in range(n))
                  + f"amix=inputs={n}:normalize=0,apad,atrim=0:{total}[voice]")  # fmt: skip
-    tail = f"loudnorm=I=-16,afade=t=out:st={max(total - 2.5, 0)}:d=2.5[a]"
+    fade = max(total - 2.5, voice_end)
+    # loudnorm resamples to 192 kHz; aresample brings it back to a normal 48 kHz.
+    tail = f"loudnorm=I=-16,aresample=48000,afade=t=out:st={fade}:d={max(total - fade, 0.1)}[a]"
     if music := script.get("music"):
         inputs += ["-stream_loop", "-1", "-i", str(music["file"])]
         graph += [
@@ -204,6 +218,10 @@ def assemble(stills, durations, audio, out, listing):
 
 
 def render(script_path):
+    import shutil
+
+    if not shutil.which("ffmpeg"):
+        sys.exit("No ffmpeg on this machine. Install it: brew install ffmpeg")
     script_path = Path(script_path)
     script = load(script_path)
     slides, base = script["slides"], script_path.with_suffix("")
@@ -212,9 +230,9 @@ def render(script_path):
         lengths = narrate([s["say"] for s in slides], script["voice"], tmp)
         starts, durations, total = timeline(lengths, script.get("credits"))
         captions = [s.get("caption", s["say"]) for s in slides]
-        srt(base.with_suffix(".srt"), captions, starts, lengths)
+        srt(Path(f"{base}.srt"), captions, starts, lengths)
         voices = [tmp / f"say-{i}.wav" for i in range(len(slides))]
-        mix(script, starts, total, voices, tmp / "audio.wav")
+        mix(script, starts, total, voices, tmp / "audio.wav", starts[-1] + lengths[-1])
         pictures = []
         for i, slide in enumerate(slides):
             if "page" in slide:
@@ -235,4 +253,4 @@ def render(script_path):
             out = Path(f"{base}{suffix}.mp4")
             assemble(stills, cut_durations, tmp / "audio.wav", out, tmp / f"{layout}.txt")
             print(f"Wrote {out}")
-    print(f"Wrote {base.with_suffix('.srt')}, {total:.1f} s")
+    print(f"Wrote {base}.srt, {total:.1f} s")
