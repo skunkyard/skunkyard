@@ -186,7 +186,7 @@ A script is a JSON file. Paths in it are relative to the script's own folder:
   the track's license allows use in a video.
 - **`colors`, `logo`, `font`, and `credits`** are optional. `credits` adds a 4-second end card.
   The default font is a macOS system font, Arial Black.
-- A caption that won't fit its box stops the render with a message: about 150 characters in the
+- A caption that won't fit its box stops the render with a message: about 120 characters in the
   wide cut. Shorten it, or split the slide.
 
 To change the voice's pronunciation everywhere, have whatever writes the script put the spoken

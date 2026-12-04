@@ -98,6 +98,20 @@ def wrap(draw, text, font, width):
     return rows
 
 
+def caption_rows(script, layout, caption):
+    """The caption's rows in this cut, or exit when they don't fit its box."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    spec = LAYOUTS[layout]
+    font = ImageFont.truetype(script["font"], spec["text"])
+    x0, y0, x1, y1 = spec["caption"]
+    rows = wrap(ImageDraw.Draw(Image.new("RGB", (1, 1))), caption, font, x1 - x0 - 2 * spec["text"])
+    if int(spec["text"] * 1.3) * len(rows) > y1 - y0 - spec["text"]:
+        sys.exit(f"This caption is too long for the {layout} cut's caption box; shorten it: "
+                 f"{caption[:60]}...")
+    return rows
+
+
 def frame(script, layout, picture, caption, out):
     """One still: background, logo, the picture fitted into its box, and the caption box."""
     from PIL import Image, ImageDraw, ImageFont
@@ -112,11 +126,8 @@ def frame(script, layout, picture, caption, out):
         draw = ImageDraw.Draw(image)
         font = ImageFont.truetype(script["font"], spec["text"])
         x0, y0, x1, y1 = spec["caption"]
-        rows = wrap(draw, caption, font, x1 - x0 - 2 * spec["text"])
+        rows = caption_rows(script, layout, caption)
         line = int(spec["text"] * 1.3)
-        if line * len(rows) > y1 - y0 - spec["text"]:
-            sys.exit(f"This caption is too long for the {layout} cut's caption box; shorten it: "
-                     f"{caption[:60]}...")
         draw.rounded_rectangle(spec["caption"], 18, fill=colors["caption"])
         top = y0 + (y1 - y0 - line * len(rows)) // 2
         for i, row in enumerate(rows):
@@ -225,11 +236,14 @@ def render(script_path):
     script_path = Path(script_path)
     script = load(script_path)
     slides, base = script["slides"], script_path.with_suffix("")
+    captions = [s.get("caption", s["say"]) for s in slides]
+    for caption in captions:  # before the slow narration, so a long caption fails at once
+        for layout in LAYOUTS:
+            caption_rows(script, layout, caption)
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         lengths = narrate([s["say"] for s in slides], script["voice"], tmp)
         starts, durations, total = timeline(lengths, script.get("credits"))
-        captions = [s.get("caption", s["say"]) for s in slides]
         srt(Path(f"{base}.srt"), captions, starts, lengths)
         voices = [tmp / f"say-{i}.wav" for i in range(len(slides))]
         mix(script, starts, total, voices, tmp / "audio.wav", starts[-1] + lengths[-1])
