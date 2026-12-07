@@ -196,11 +196,29 @@ def mix(script, starts, total, voices, out, voice_end):
     inputs = [x for v in voices for x in ("-i", str(v))]
     n = len(voices)
     graph = [f"[{i}:a]adelay={int(s * 1000)}:all=1[s{i}]" for i, s in enumerate(starts)]
-    graph.append("".join(f"[s{i}]" for i in range(n))
-                 + f"amix=inputs={n}:normalize=0,apad,atrim=0:{total}[voice]")  # fmt: skip
-    fade = max(total - 2.5, voice_end)
+    voice = "".join(f"[s{i}]" for i in range(n)) + f"amix=inputs={n}:normalize=0,apad,atrim=0:{total}"
+    # Only the voice is normalized: on the whole mix, loudnorm raised the music-only parts to
+    # voice level. One pass on a track that's mostly silence misses -16 LUFS, so the first run
+    # measures and the second applies the gain in one linear step.
+    try:
+        measure = subprocess.run(["ffmpeg", "-hide_banner", *inputs, "-filter_complex",
+                                  ";".join([*graph, f"{voice},loudnorm=I=-16:print_format=json"]),
+                                  "-f", "null", "-"], check=True, capture_output=True, text=True)
+    except subprocess.CalledProcessError as error:
+        sys.exit(f"ffmpeg couldn't measure the voice: {error.stderr.strip()[-300:]}")
+    start = measure.stderr.rfind("{")
+    if start < 0:
+        sys.exit("ffmpeg printed no loudness measurement for the voice.")
+    m = json.JSONDecoder().raw_decode(measure.stderr, start)[0]
+    # A silent voice measures -inf, which the second pass rejects; it has nothing to raise.
+    norm = "" if m["input_i"] == "-inf" else (
+        f"loudnorm=I=-16:measured_I={m['input_i']}:measured_TP={m['input_tp']}"
+        f":measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}"
+        f":offset={m['target_offset']}:linear=true,")
     # loudnorm resamples to 192 kHz; aresample brings it back to a normal 48 kHz.
-    tail = f"loudnorm=I=-16,aresample=48000,afade=t=out:st={fade}:d={max(total - fade, 0.1)}[a]"
+    graph.append(f"{voice},{norm}aresample=48000[voice]")
+    fade = max(total - 2.5, voice_end)
+    tail = f"afade=t=out:st={fade}:d={max(total - fade, 0.1)}[a]"
     if music := script.get("music"):
         inputs += ["-stream_loop", "-1", "-i", str(music["file"])]
         graph += [

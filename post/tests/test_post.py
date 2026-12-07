@@ -1,4 +1,5 @@
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from skunkyard_post import bluesky, cli, mastodon, postfile, settings, youtube
@@ -250,3 +251,53 @@ def test_render_frames_fit_each_cut(tmp_path):
         assert Image.open(out).size == size
     with pytest.raises(SystemExit, match="too long"):
         render.frame(script, "wide", None, "Far too long a caption " * 20, tmp_path / "x.png")
+
+
+def test_render_mix_normalizes_only_the_voice(tmp_path, monkeypatch):
+    from skunkyard_post import render
+
+    runs = []
+    measured = '{"input_i": "-30.0", "input_tp": "-9.0", "input_lra": "5.0", ' \
+        '"input_thresh": "-40.0", "target_offset": "0.5"}'
+
+    def run(cmd, **kw):
+        runs.append(cmd)
+        return SimpleNamespace(stderr=f"[Parsed_loudnorm_2 @ 0x0]\n{measured}\n[out#0 @ 0x0] size=N/A\n")
+
+    monkeypatch.setattr(render.subprocess, "run", run)
+    for script in ({"music": {"file": "m.ogg", "level": 0.2}}, {}):
+        runs.clear()
+        render.mix(script, [0.0], 10.0, [tmp_path / "say-0.wav"], tmp_path / "a.wav", 8.0)
+        graph = runs[1][runs[1].index("-filter_complex") + 1].split(";")
+        # The music must keep its level: loudnorm on the whole mix raised the music-only parts.
+        normed = [c for c in graph if "loudnorm" in c]
+        assert normed == [c for c in graph if c.endswith("[voice]")]
+        # Two passes: the second applies what the first measured, in one linear step.
+        assert "measured_I=-30.0" in normed[0] and "linear=true" in normed[0]
+        if script:
+            assert "volume=0.2" in next(c for c in graph if c.endswith("[bed]"))
+
+
+def test_render_mix_handles_a_silent_voice_and_ffmpeg_errors(tmp_path, monkeypatch):
+    from skunkyard_post import render
+
+    runs = []
+
+    def run(cmd, **kw):
+        runs.append(cmd)
+        return SimpleNamespace(stderr='{"input_i": "-inf", "input_tp": "-inf"}\n')
+
+    monkeypatch.setattr(render.subprocess, "run", run)
+    render.mix({}, [0.0], 2.0, [tmp_path / "say-0.wav"], tmp_path / "a.wav", 1.0)
+    assert "loudnorm" not in runs[1][runs[1].index("-filter_complex") + 1]
+
+    monkeypatch.setattr(render.subprocess, "run", lambda cmd, **kw: SimpleNamespace(stderr=""))
+    with pytest.raises(SystemExit, match="no loudness measurement"):
+        render.mix({}, [0.0], 2.0, [tmp_path / "say-0.wav"], tmp_path / "a.wav", 1.0)
+
+    def fail(cmd, **kw):
+        raise render.subprocess.CalledProcessError(1, cmd, stderr="say-0.wav: No such file")
+
+    monkeypatch.setattr(render.subprocess, "run", fail)
+    with pytest.raises(SystemExit, match="No such file"):
+        render.mix({}, [0.0], 2.0, [tmp_path / "say-0.wav"], tmp_path / "a.wav", 1.0)

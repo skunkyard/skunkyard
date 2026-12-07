@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1, 2026-12-06
+
+- `render` keeps the music at the script's level. Only the voice is normalized now; before, the
+  whole mix was, which raised the music-only intro and end card to the voice's loudness.
+- The voice now reaches -16 LUFS. One loudnorm pass on a mostly silent voice track left it
+  several LU short, so `render` measures first and applies the gain in a second pass.
+
 ## 1.1.0, 2026-12-04
 
 From projecttd's second read:

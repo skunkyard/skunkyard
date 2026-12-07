@@ -21,7 +21,7 @@ when a step doesn't match what you see, read the linked page again.
 
    ```sh
    brew install ffmpeg
-   uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.1.0#subdirectory=post"
+   uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.1.1#subdirectory=post"
    skunkyard-post --version
    ```
 
