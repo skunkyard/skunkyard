@@ -220,10 +220,13 @@ def test_render_script_checks_its_inputs(tmp_path):
     with pytest.raises(SystemExit, match="slide 1 has no"):
         render.load(script)
     (tmp_path / "m.ogg").write_bytes(b"x")
-    script.write_text('{"music": {"file": "m.ogg", "level": 2}, "slides": [{"say": "Hi"}]}')
+    # The default font is a macOS path, and CI runs on Linux.
+    (tmp_path / "f.ttf").write_bytes(b"x")
+    script.write_text('{"font": "f.ttf", "music": {"file": "m.ogg", "level": 2}, '
+                      '"slides": [{"say": "Hi"}]}')
     with pytest.raises(SystemExit, match="music level"):
         render.load(script)
-    script.write_text('{"slides": [{"say": "Hi", "page": "https://example.com/"}]}')
+    script.write_text('{"font": "f.ttf", "slides": [{"say": "Hi", "page": "https://example.com/"}]}')
     loaded = render.load(script)
     assert loaded["voice"] == "am_michael" and loaded["colors"]["background"] == "#f6efd9"
 
