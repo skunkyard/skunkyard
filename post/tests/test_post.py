@@ -363,3 +363,19 @@ def test_render_assemble_joins_with_cuts_transitions_and_clips(tmp_path, monkeyp
     assert "[j1][v2]concat=n=2:v=1:a=0,settb=1/30[j2]" in graph
     assert "[2:v]fps=30,scale=980:496:force_original_aspect_ratio=decrease" in graph  # the clip
     assert cmd[cmd.index("-map") + 1] == "[j2]" and "4:a" in cmd  # four pictures, then audio
+
+
+def test_render_credits_wrap_to_the_frame(tmp_path):
+    from PIL import Image
+
+    from skunkyard_post import render
+
+    script = {**render.DEFAULTS, "colors": {**render.DEFAULTS["colors"], "credits": "#ff0000"},
+              "credits": ["Music: Creed of Course (CC0), opengameart.org, a long line " * 2]}
+    if not Path(script["font"]).exists():
+        pytest.skip("no Arial Black on this machine")
+    render.credits_frame(script, "vertical", tmp_path / "c.png")
+    image = Image.open(tmp_path / "c.png").convert("RGB")
+    red = [x for x in range(image.width) for y in range(image.height // 2, image.height, 4)
+           if image.getpixel((x, y)) == (255, 0, 0)]
+    assert red and min(red) > 0 and max(red) < image.width - 1  # no text runs off an edge

@@ -12,6 +12,7 @@ slides.
 """
 
 import base64
+import contextlib
 import json
 import os
 import shutil
@@ -193,8 +194,10 @@ def credits_frame(script, layout, out):
         box = (width // 3, height // 8, 2 * width // 3, height // 2)
         _paste(image, Image.open(script["logo"]), box)
     draw, font = ImageDraw.Draw(image), ImageFont.truetype(script["font"], spec["text"])
-    for i, line in enumerate(script["credits"]):
-        draw.text((width // 2, height * 0.6 + i * spec["text"] * 1.6), line, font=font,
+    # A long credit wraps to the frame's width, as a caption does to its box.
+    rows = [row for line in script["credits"] for row in wrap(draw, line, font, width - 4 * spec["text"])]
+    for i, row in enumerate(rows):
+        draw.text((width // 2, height * 0.6 + i * spec["text"] * 1.6), row, font=font,
                   fill=colors["credits"], anchor="mt")  # fmt: skip
     image.save(out)
 
@@ -228,7 +231,7 @@ def record(url, out, size, frames):
     has one, and takes a screenshot, so the recording keeps time however slow the machine."""
     from websockets.sync.client import connect
 
-    chrome, browser = os.environ.get("CHROME", CHROME), None
+    chrome, browser, encoder, done = os.environ.get("CHROME", CHROME), None, None, False
     profile = tempfile.mkdtemp(prefix="skunkyard-post-")
     try:
         try:
@@ -249,48 +252,25 @@ def record(url, out, size, frames):
             time.sleep(0.1)
         port = port_file.read_text().split()[0]
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list", timeout=30) as reply:
-            page = next(t for t in json.load(reply) if t["type"] == "page")
+            page = next((t for t in json.load(reply) if t["type"] == "page"), None)
+        if not page:
+            sys.exit(f"Chrome opened no page to record {url}.")
         with connect(page["webSocketDebuggerUrl"], max_size=None, open_timeout=30) as ws:
-            ids = iter(range(1, 1 << 30))
-
-            def send(method, **params):
-                ws.send(json.dumps({"id": (n := next(ids)), "method": method, "params": params}))
-                while (reply := json.loads(ws.recv(timeout=60))).get("id") != n:
-                    pass
-                result = reply.get("result", {})
-                problem = reply.get("error") or result.get("exceptionDetails", {}).get("exception")
-                if problem:  # a DevTools error, or the page's own script throwing
-                    detail = problem.get("message") or problem.get("description")
-                    sys.exit(f"Chrome couldn't record {url}: {detail}")
-                return result
-
-            send("Emulation.setDeviceMetricsOverride", width=size[0], height=size[1],
-                 deviceScaleFactor=1, mobile=False)  # fmt: skip
-            loaded = send("Runtime.evaluate", awaitPromise=True, returnByValue=True, expression=(
-                "new Promise(r => document.readyState === 'complete' ? r() : addEventListener("
-                "'load', r)).then(() => document.fonts.ready).then(() => location.protocol)"))
-            if loaded["result"]["value"] == "chrome-error:":
-                sys.exit(f"Chrome couldn't load {url}.")
-            encoder = subprocess.Popen(
-                ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "image2pipe",
-                 "-framerate", str(FPS), "-i", "-", "-c:v", "libx264", "-crf", "12",
-                 "-pix_fmt", "yuv420p", str(out)],
-                stdin=subprocess.PIPE,
-            )  # fmt: skip
-            for f in range(frames):
-                ms = f * 1000 / FPS
-                send("Runtime.evaluate", expression=(
-                    f"for (const a of document.getAnimations()) {{ a.pause(); a.currentTime = {ms}; }}"
-                    f"if (typeof frame === 'function') frame({ms / 1000});"))  # fmt: skip
-                shot = send("Page.captureScreenshot", format="png")["data"]
-                encoder.stdin.write(base64.b64decode(shot))
-            encoder.stdin.close()
-            if encoder.wait():
-                sys.exit(f"ffmpeg couldn't encode the recording of {url}.")
-            # A clean exit, so no helper process writes to the profile after it's removed. No
-            # reply waits: Chrome may close the connection first.
-            ws.send(json.dumps({"id": 0, "method": "Browser.close"}))
+            try:
+                encoder = _encoder(out)
+                _record(ws, url, size, frames, encoder)
+                done = True
+            finally:
+                # A clean exit, so no helper process writes to the profile after it's removed.
+                # No reply waits: Chrome may close the connection first, or be gone already.
+                with contextlib.suppress(Exception):
+                    ws.send(json.dumps({"id": 0, "method": "Browser.close"}))
     finally:
+        if encoder and encoder.poll() is None:
+            encoder.kill()
+            encoder.wait()
+        if not done:
+            out.unlink(missing_ok=True)  # no partial recording left behind
         if browser:
             try:
                 browser.wait(timeout=10)
@@ -298,6 +278,56 @@ def record(url, out, size, frames):
                 browser.kill()
                 browser.wait()
         shutil.rmtree(profile, ignore_errors=True)
+
+
+def _encoder(out):
+    """An ffmpeg that encodes the PNG frames written to its stdin into out."""
+    return subprocess.Popen(
+        ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "image2pipe",
+         "-framerate", str(FPS), "-i", "-", "-c:v", "libx264", "-crf", "12",
+         "-pix_fmt", "yuv420p", str(out)],
+        stdin=subprocess.PIPE,
+    )  # fmt: skip
+
+
+def _record(ws, url, size, frames, encoder):
+    """The recording itself, over the DevTools connection ws."""
+    ids = iter(range(1, 1 << 30))
+
+    def send(method, **params):
+        ws.send(json.dumps({"id": (n := next(ids)), "method": method, "params": params}))
+        while (reply := json.loads(ws.recv(timeout=60))).get("id") != n:
+            pass
+        result = reply.get("result", {})
+        problem = reply.get("error") or result.get("exceptionDetails", {}).get("exception")
+        if problem:  # a DevTools error, or the page's own script throwing
+            detail = problem.get("message") or problem.get("description")
+            sys.exit(f"Chrome couldn't record {url}: {detail}")
+        return result
+
+    send("Emulation.setDeviceMetricsOverride", width=size[0], height=size[1],
+         deviceScaleFactor=1, mobile=False)  # fmt: skip
+    loaded = send("Runtime.evaluate", awaitPromise=True, returnByValue=True, expression=(
+        "new Promise(r => document.readyState === 'complete' ? r() : addEventListener("
+        "'load', r)).then(() => document.fonts.ready).then(() => location.protocol)"))
+    if loaded["result"]["value"] == "chrome-error:":
+        sys.exit(f"Chrome couldn't load {url}.")
+    for f in range(frames):
+        ms = f * 1000 / FPS
+        send("Runtime.evaluate", expression=(
+            f"for (const a of document.getAnimations()) {{ a.pause(); a.currentTime = {ms}; }}"
+            f"if (typeof frame === 'function') frame({ms / 1000});"))  # fmt: skip
+        shot = send("Page.captureScreenshot", format="png")["data"]
+        try:
+            encoder.stdin.write(base64.b64decode(shot))
+        except BrokenPipeError:
+            sys.exit(f"ffmpeg stopped while encoding the recording of {url}.")
+    try:
+        encoder.stdin.close()
+    except BrokenPipeError:
+        sys.exit(f"ffmpeg stopped while encoding the recording of {url}.")
+    if encoder.wait():
+        sys.exit(f"ffmpeg couldn't encode the recording of {url}.")
 
 
 def narrate(lines, voice, out):

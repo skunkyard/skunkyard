@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.1, 2026-12-10
+
+- A long credits line wraps to the end card's width. In the vertical cut it ran off both edges
+  (projecttd's week 14 render).
+- A recording that fails closes Chrome at once instead of after 10 seconds, and leaves no
+  partial MP4 behind. An ffmpeg that stops mid-recording, or a Chrome with no page, stops with a
+  message instead of a traceback.
+
 ## 1.2.0, 2026-12-09
 
 From projecttd's first render and setup:
