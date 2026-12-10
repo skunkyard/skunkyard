@@ -2,27 +2,40 @@
 
 A script is a JSON file; the format is in the README ("Make the video") and the example project.
 Each slide's line is read by the Kokoro voice model, shown as a caption, and paired with a
-picture: an image file, or a web page or HTML file captured with headless Chrome. The music
-plays under the voice and ducks while it speaks. Outputs go next to the script:
-<name>.mp4, <name>-vertical.mp4, and <name>.srt.
+picture: an image file, a video clip, or a web page or HTML file captured with headless Chrome,
+as a still or recorded frame by frame. Slides join with a cut or a transition. The music plays
+under the voice and ducks while it speaks. Outputs go next to the script: <name>.mp4,
+<name>-vertical.mp4, and <name>.srt.
 
-Needs the render extra (Kokoro, soundfile, Pillow), ffmpeg, and Chrome for page slides.
+Needs the render extra (Kokoro, soundfile, Pillow, websockets), ffmpeg, and Chrome for page
+slides.
 """
 
+import base64
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
+import urllib.request
 from pathlib import Path
 
 RATE = 24000  # Kokoro's sample rate
+FPS = 30
+# Every ffmpeg call takes -nostdin: ffmpeg reads the terminal for commands, and in a background
+# job that stops it, waiting for input.
 LEAD, GAP, CREDITS = 0.3, 0.6, 4.0  # seconds before each line, after it, and for the end card
 DEFAULTS = {
     "voice": "am_michael",
     "colors": {"background": "#f6efd9", "caption": "#1b1b1b", "caption_text": "#ffffff"},
     "font": "/System/Library/Fonts/Supplemental/Arial Black.ttf",
+    "transition": {"type": "cut", "duration": 0.5},
 }
+# ffmpeg xfade transitions a slide can start with; "cut" joins with none.
+TRANSITIONS = ("cut", "fade", "fadeblack", "fadewhite", "dissolve", "slideleft", "slideright",
+               "slideup", "slidedown", "wipeleft", "wiperight")
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 # Each cut's size, logo box, picture box, and caption box: (x0, y0, x1, y1).
 LAYOUTS = {
@@ -38,15 +51,25 @@ def load(path):
     path = Path(path)
     script = {**DEFAULTS, **json.loads(path.read_text())}
     script["colors"] = {**DEFAULTS["colors"], **script.get("colors", {})}
+    script["colors"].setdefault("credits", script["colors"]["caption"])
+    script["transition"] = _transition({**DEFAULTS["transition"], **script["transition"]}, path)
     here = path.parent
     slides = script.get("slides") or sys.exit(f"{path}: no slides.")
     for i, slide in enumerate(slides, 1):
         if not str(slide.get("say", "")).strip():
             sys.exit(f"{path}: slide {i} has no \"say\" line.")
-        if "image" in slide:
-            slide["image"] = _exists(here / slide["image"], path)
-        if "page" in slide and not slide["page"].startswith(("http://", "https://")):
-            slide["page"] = _exists(here / slide["page"], path).resolve().as_uri()
+        if sum(key in slide for key in ("image", "page", "video")) > 1:
+            sys.exit(f"{path}: slide {i} has more than one of \"image\", \"page\", and \"video\".")
+        for key in ("image", "video"):
+            if key in slide:
+                slide[key] = _exists(here / slide[key], path)
+        for key in ("page", "page_vertical"):
+            if key in slide and not slide[key].startswith(("http://", "https://")):
+                slide[key] = _exists(here / slide[key], path).resolve().as_uri()
+        if slide.get("animate") and not ("page" in slide or "page_vertical" in slide):
+            sys.exit(f"{path}: slide {i} sets \"animate\" but has no page to record.")
+        if "transition" in slide:
+            slide["transition"] = _transition({**script["transition"], **slide["transition"]}, path)
     if "logo" in script:
         script["logo"] = _exists(here / script["logo"], path)
     script["font"] = _exists(here / script["font"], path)  # an absolute path stays as it is
@@ -58,6 +81,15 @@ def load(path):
         if not 0 < level <= 1:
             sys.exit(f"{path}: music level must be above 0 and at most 1, not {level}.")
     return script
+
+
+def _transition(transition, script_path):
+    if transition["type"] not in TRANSITIONS:
+        sys.exit(f"{script_path}: transition must be one of {', '.join(TRANSITIONS)}, "
+                 f"not {transition['type']}.")
+    if not 0 < transition["duration"] <= 2:
+        sys.exit(f"{script_path}: a transition's duration must be above 0 and at most 2 seconds.")
+    return transition
 
 
 def _exists(file, script_path):
@@ -74,6 +106,21 @@ def timeline(lengths, credits):
         durations.append(LEAD + length + GAP)
         t += durations[-1]
     return starts, durations, t + (CREDITS if credits else 0)
+
+
+def plan(durations, transitions):
+    """Each segment's length in frames, where each one starts, and how far the transition into
+    it overlaps the one before, both in frames. A segment runs longer by the next transition's
+    overlap, so every slide still starts when its line does."""
+    starts = [round(sum(durations[:i]) * FPS) for i in range(len(durations))]
+    ends = [*starts[1:], round(sum(durations) * FPS)]
+    overlaps = [0 if t["type"] == "cut" else round(t["duration"] * FPS) for t in transitions]
+    overlaps[0] = 0
+    for i in range(1, len(durations)):
+        if overlaps[i] > ends[i] - starts[i]:
+            sys.exit(f"Slide {i + 1}'s transition is longer than the slide; shorten it.")
+    frames = [end - start + nxt for start, end, nxt in zip(starts, ends, [*overlaps[1:], 0])]
+    return frames, starts, overlaps
 
 
 def srt(path, lines, starts, lengths):
@@ -148,7 +195,7 @@ def credits_frame(script, layout, out):
     draw, font = ImageDraw.Draw(image), ImageFont.truetype(script["font"], spec["text"])
     for i, line in enumerate(script["credits"]):
         draw.text((width // 2, height * 0.6 + i * spec["text"] * 1.6), line, font=font,
-                  fill=colors["caption"], anchor="mt")  # fmt: skip
+                  fill=colors["credits"], anchor="mt")  # fmt: skip
     image.save(out)
 
 
@@ -160,12 +207,12 @@ def _paste(image, picture, box):
     image.paste(picture, (x, y), picture)
 
 
-def capture(url, out):
-    """A 1280 × 720 screenshot of a web page or HTML file, with headless Chrome."""
+def capture(url, out, size):
+    """A screenshot of a web page or HTML file at size (width, height), with headless Chrome."""
     chrome = os.environ.get("CHROME", CHROME)
     try:
         subprocess.run(
-            [chrome, "--headless=new", "--hide-scrollbars", "--window-size=1280,720",
+            [chrome, "--headless=new", "--hide-scrollbars", f"--window-size={size[0]},{size[1]}",
              f"--screenshot={out}", url],
             check=True, capture_output=True, text=True,
         )  # fmt: skip
@@ -173,6 +220,84 @@ def capture(url, out):
         sys.exit(f"No Chrome at {chrome}. Install Google Chrome, or set CHROME to its path.")
     except subprocess.CalledProcessError as error:
         sys.exit(f"Chrome couldn't capture {url}: {error.stderr.strip()[-300:]}")
+
+
+def record(url, out, size, frames):
+    """frames frames of a web page or HTML file at size, as an MP4, with headless Chrome. Each
+    frame sets the page's CSS animations to that frame's time, calls the page's frame(t) if it
+    has one, and takes a screenshot, so the recording keeps time however slow the machine."""
+    from websockets.sync.client import connect
+
+    chrome, browser = os.environ.get("CHROME", CHROME), None
+    profile = tempfile.mkdtemp(prefix="skunkyard-post-")
+    try:
+        try:
+            # Chrome opens the page itself, so nothing can run on a blank page before it loads.
+            browser = subprocess.Popen(
+                [chrome, "--headless=new", "--hide-scrollbars", "--no-first-run",
+                 f"--user-data-dir={profile}", "--remote-debugging-port=0",
+                 f"--window-size={size[0]},{size[1]}", url],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )  # fmt: skip
+        except FileNotFoundError:
+            sys.exit(f"No Chrome at {chrome}. Install Google Chrome, or set CHROME to its path.")
+        # Chrome writes its DevTools port to this file once it's ready.
+        port_file, deadline = Path(profile) / "DevToolsActivePort", time.monotonic() + 30
+        while not (port_file.is_file() and port_file.read_text().strip()):
+            if browser.poll() is not None or time.monotonic() > deadline:
+                sys.exit(f"Chrome couldn't start to record {url}.")
+            time.sleep(0.1)
+        port = port_file.read_text().split()[0]
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list", timeout=30) as reply:
+            page = next(t for t in json.load(reply) if t["type"] == "page")
+        with connect(page["webSocketDebuggerUrl"], max_size=None, open_timeout=30) as ws:
+            ids = iter(range(1, 1 << 30))
+
+            def send(method, **params):
+                ws.send(json.dumps({"id": (n := next(ids)), "method": method, "params": params}))
+                while (reply := json.loads(ws.recv(timeout=60))).get("id") != n:
+                    pass
+                result = reply.get("result", {})
+                problem = reply.get("error") or result.get("exceptionDetails", {}).get("exception")
+                if problem:  # a DevTools error, or the page's own script throwing
+                    detail = problem.get("message") or problem.get("description")
+                    sys.exit(f"Chrome couldn't record {url}: {detail}")
+                return result
+
+            send("Emulation.setDeviceMetricsOverride", width=size[0], height=size[1],
+                 deviceScaleFactor=1, mobile=False)  # fmt: skip
+            loaded = send("Runtime.evaluate", awaitPromise=True, returnByValue=True, expression=(
+                "new Promise(r => document.readyState === 'complete' ? r() : addEventListener("
+                "'load', r)).then(() => document.fonts.ready).then(() => location.protocol)"))
+            if loaded["result"]["value"] == "chrome-error:":
+                sys.exit(f"Chrome couldn't load {url}.")
+            encoder = subprocess.Popen(
+                ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "image2pipe",
+                 "-framerate", str(FPS), "-i", "-", "-c:v", "libx264", "-crf", "12",
+                 "-pix_fmt", "yuv420p", str(out)],
+                stdin=subprocess.PIPE,
+            )  # fmt: skip
+            for f in range(frames):
+                ms = f * 1000 / FPS
+                send("Runtime.evaluate", expression=(
+                    f"for (const a of document.getAnimations()) {{ a.pause(); a.currentTime = {ms}; }}"
+                    f"if (typeof frame === 'function') frame({ms / 1000});"))  # fmt: skip
+                shot = send("Page.captureScreenshot", format="png")["data"]
+                encoder.stdin.write(base64.b64decode(shot))
+            encoder.stdin.close()
+            if encoder.wait():
+                sys.exit(f"ffmpeg couldn't encode the recording of {url}.")
+            # A clean exit, so no helper process writes to the profile after it's removed. No
+            # reply waits: Chrome may close the connection first.
+            ws.send(json.dumps({"id": 0, "method": "Browser.close"}))
+    finally:
+        if browser:
+            try:
+                browser.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                browser.kill()
+                browser.wait()
+        shutil.rmtree(profile, ignore_errors=True)
 
 
 def narrate(lines, voice, out):
@@ -201,7 +326,7 @@ def mix(script, starts, total, voices, out, voice_end):
     # voice level. One pass on a track that's mostly silence misses -16 LUFS, so the first run
     # measures and the second applies the gain in one linear step.
     try:
-        measure = subprocess.run(["ffmpeg", "-hide_banner", *inputs, "-filter_complex",
+        measure = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", *inputs, "-filter_complex",
                                   ";".join([*graph, f"{voice},loudnorm=I=-16:print_format=json"]),
                                   "-f", "null", "-"], check=True, capture_output=True, text=True)
     except subprocess.CalledProcessError as error:
@@ -229,31 +354,58 @@ def mix(script, starts, total, voices, out, voice_end):
         ]
     else:
         graph.append(f"[voice]{tail}")
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", *inputs, "-filter_complex",
+    subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", *inputs, "-filter_complex",
                     ";".join(graph), "-map", "[a]", "-t", f"{total}", str(out)], check=True)
 
 
-def assemble(stills, durations, audio, out, listing):
-    """Stills shown for their durations, with the audio, as an H.264 and AAC MP4."""
-    entries = [f"file '{s}'\nduration {d:.3f}" for s, d in zip(stills, durations, strict=True)]
-    # The concat demuxer drops the last entry's duration unless the last file comes again.
-    listing.write_text("\n".join([*entries, f"file '{stills[-1]}'"]) + "\n")
+def assemble(segments, plan_, transitions, layout, audio, total, out):
+    """The segments joined by cuts and transitions, with the audio, as an H.264 and AAC MP4. A
+    segment is a still, or a still with a clip playing in its picture box."""
+    frames, starts, overlaps = plan_
+    x0, y0, x1, y1 = LAYOUTS[layout]["picture"]
+    inputs, graph = [], []
+
+    def add(*args):  # one input file; returns its index
+        inputs.extend(args)
+        return inputs.count("-i") - 1
+
+    for i, ((still, clip), n) in enumerate(zip(segments, frames, strict=True)):
+        k = add("-loop", "1", "-framerate", str(FPS), "-i", str(still))
+        graph.append(f"[{k}:v]trim=end_frame={n},setpts=PTS-STARTPTS[b{i}]")
+        if clip:
+            k = add("-stream_loop", "-1", "-i", str(clip))
+            graph += [
+                (f"[{k}:v]fps={FPS},scale={x1 - x0}:{y1 - y0}"
+                f":force_original_aspect_ratio=decrease,setsar=1[c{i}]"),
+                (f"[b{i}][c{i}]overlay=x={x0}+({x1 - x0}-overlay_w)/2:y={y0}+({y1 - y0}-overlay_h)/2"
+                f":shortest=1[o{i}]"),
+            ]
+        graph.append(f"[{'o' if clip else 'b'}{i}]fps={FPS},format=yuv420p,setsar=1,settb=1/{FPS}[v{i}]")
+    joined = "v0"
+    for i in range(1, len(segments)):
+        kind = transitions[i]["type"]
+        # Every link keeps one timebase: xfade refuses a concat output's.
+        join = (f"concat=n=2:v=1:a=0,settb=1/{FPS}" if not overlaps[i] else
+                f"xfade=transition={kind}:duration={overlaps[i] / FPS}:offset={starts[i] / FPS}")
+        graph.append(f"[{joined}][v{i}]{join}[j{i}]")
+        joined = f"j{i}"
+    k = add("-i", str(audio))
+    # Stereo: ffmpeg 9.1's AAC encoder never finishes mono speech at 192 kbps.
     subprocess.run(
-        ["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(listing),
-         "-i", str(audio), "-vf", "fps=30,format=yuv420p", "-c:v", "libx264", "-crf", "18",
-         "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(out)],
+        ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", *inputs, "-filter_complex",
+         ";".join(graph), "-map", f"[{joined}]", "-map", f"{k}:a", "-c:v", "libx264",
+         "-crf", "18", "-ac", "2", "-c:a", "aac", "-b:a", "192k", "-t", f"{total}", "-movflags", "+faststart",
+         str(out)],
         check=True,
     )  # fmt: skip
 
 
 def render(script_path):
-    import shutil
-
     if not shutil.which("ffmpeg"):
         sys.exit("No ffmpeg on this machine. Install it: brew install ffmpeg")
     script_path = Path(script_path)
     script = load(script_path)
-    slides, base = script["slides"], script_path.with_suffix("")
+    slides, base, credits = script["slides"], script_path.with_suffix(""), script.get("credits")
     captions = [s.get("caption", s["say"]) for s in slides]
     for caption in captions:  # before the slow narration, so a long caption fails at once
         for layout in LAYOUTS:
@@ -261,28 +413,43 @@ def render(script_path):
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         lengths = narrate([s["say"] for s in slides], script["voice"], tmp)
-        starts, durations, total = timeline(lengths, script.get("credits"))
+        starts, durations, total = timeline(lengths, credits)
         srt(Path(f"{base}.srt"), captions, starts, lengths)
         voices = [tmp / f"say-{i}.wav" for i in range(len(slides))]
         mix(script, starts, total, voices, tmp / "audio.wav", starts[-1] + lengths[-1])
-        pictures = []
+        # The transition into each segment; the end card joins with the script's own.
+        transitions = [s.get("transition", script["transition"]) for s in slides]
+        transitions += [script["transition"]] if credits else []
+        segments = plan([*durations, *([CREDITS] if credits else [])], transitions)
+        x0, y0, x1, y1 = LAYOUTS["vertical"]["picture"]
+        pictures = {"wide": [], "vertical": []}  # each slide's (still, clip) in each cut
         for i, slide in enumerate(slides):
-            if "page" in slide:
-                capture(slide["page"], tmp / f"page-{i}.png")
-                pictures.append(tmp / f"page-{i}.png")
-            else:
-                pictures.append(slide.get("image"))
+            wide = picture(slide, slide.get("page"), (1280, 720), segments[0][i], tmp / f"page-wide-{i}")
+            pictures["wide"].append(wide)
+            pictures["vertical"].append(
+                picture(slide, slide["page_vertical"], (x1 - x0, y1 - y0), segments[0][i],
+                        tmp / f"page-vertical-{i}") if "page_vertical" in slide else wide)  # fmt: skip
         for layout, suffix in (("wide", ""), ("vertical", "-vertical")):
-            stills = []
-            for i, (picture, caption) in enumerate(zip(pictures, captions, strict=True)):
-                stills.append(tmp / f"{layout}-{i}.png")
-                frame(script, layout, picture, caption, stills[-1])
-            cut_durations = list(durations)
-            if script.get("credits"):
-                stills.append(tmp / f"{layout}-credits.png")
-                credits_frame(script, layout, stills[-1])
-                cut_durations.append(CREDITS)
+            parts = []
+            for i, ((still, clip), caption) in enumerate(zip(pictures[layout], captions, strict=True)):
+                parts.append((tmp / f"{layout}-{i}.png", clip))
+                frame(script, layout, still, caption, parts[-1][0])
+            if credits:
+                parts.append((tmp / f"{layout}-credits.png", None))
+                credits_frame(script, layout, parts[-1][0])
             out = Path(f"{base}{suffix}.mp4")
-            assemble(stills, cut_durations, tmp / "audio.wav", out, tmp / f"{layout}.txt")
+            assemble(parts, segments, transitions, layout, tmp / "audio.wav", total, out)
             print(f"Wrote {out}")
     print(f"Wrote {base}.srt, {total:.1f} s")
+
+
+def picture(slide, page, size, frames, base):
+    """A slide's picture in one cut, as (a still image or None, a clip or None). A page is
+    captured at size, as a still or, with "animate", recorded for frames frames."""
+    if page and slide.get("animate"):
+        record(page, base.with_suffix(".mp4"), size, frames)
+        return None, base.with_suffix(".mp4")
+    if page:
+        capture(page, base.with_suffix(".png"), size)
+        return base.with_suffix(".png"), None
+    return slide.get("image"), slide.get("video")

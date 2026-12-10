@@ -21,11 +21,12 @@ when a step doesn't match what you see, read the linked page again.
 
    ```sh
    brew install ffmpeg
-   uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.1.1#subdirectory=post"
+   uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.2.0#subdirectory=post"
    skunkyard-post --version
    ```
 
    If the shell can't find `skunkyard-post`, run `uv tool update-shell` and open a new terminal.
+   Until then, and in an agent's shell, `~/.local/bin/skunkyard-post` runs it directly.
    To make videos with `skunkyard-post render` too, install with the render extra instead
    ([Make the video](README.md#make-the-video)).
 2. **Person:** choose one email address for the project's accounts, and a password manager to
@@ -43,6 +44,12 @@ to it. Use the same Google account for both.
 
 If the project already has a channel, skip to [Create the OAuth client](#create-the-oauth-client),
 signed in with the account that owns the channel.
+
+**Person:** first, create or choose the project's Google account. Google's
+[Create a Google Account](https://support.google.com/accounts/answer/27441) page lets the account
+use an existing email address that isn't Gmail, such as one at the project's own domain. Finish
+the email verification before you go on. projecttd found that a new account whose email
+verification never finished couldn't be used, and chose an existing project account instead.
 
 **Person,** following YouTube's
 [Create a YouTube channel](https://support.google.com/youtube/answer/1646861) page:
@@ -68,7 +75,8 @@ Account that created the application" can sign in, and the choice can't be chang
 page, signed in to Google with the project's account:
 
 1. Open the [Personal mode onboarding page](https://console.cloud.google.com/auth/overview/personal).
-2. Select or create a project for this tool.
+2. Name the app. When projecttd set this up on 2026-12-06, the onboarding offered no choice of
+   project and required the app name `personal-mode-app`, which then shows on the consent screen.
 3. For the application type, choose **Desktop app**.
 4. Check **Use this client for an AI-powered agent** if an AI agent will run the uploads.
    Google calls this a self-declaration that can't be changed after the client is created.
@@ -107,11 +115,14 @@ Google verifies it; click **Advanced**, then the link to continue.
    skunkyard-post auth youtube ~/Downloads/client_secret_....json
    ```
 
-2. **Person:** pick the project's Google account. On the consent screen, allow both requests:
-   uploading videos and managing captions. The browser then shows a page saying the
-   authentication flow has completed.
-3. **Person:** the terminal prints `Signed in to YouTube. Saved to the Keychain.` Delete the
-   JSON file; the Keychain holds the client now.
+2. **Person:** pick the project's Google account. The consent screen says "personal-mode-app
+   wants access to your Google Account" and lists two checkboxes: "See, edit, and permanently
+   delete your YouTube videos, ratings, comments and captions" and "Manage your YouTube videos".
+   Check **Select all**, then continue. No unverified-app screen appears for a Personal mode
+   app. The browser then says "The authentication flow has completed. You may close this
+   window."
+3. **Person:** the terminal prints `Signed in to YouTube. Saved to the Keychain. You can delete
+   <path>.` Delete the JSON file; the Keychain holds the client now.
 
 Limits, from Google's
 [YouTube Data API overview](https://developers.google.com/youtube/v3/getting-started): a project
@@ -177,6 +188,11 @@ promotional or automated accounts. Pick a server whose rules allow what the proj
    the confirmation email.
 2. Optional: turn on two-factor sign-in under **Settings** > **Account** > **Two-factor Auth**.
    It doesn't affect the tool, which uses an access token.
+3. Optional: verify the project's website on the profile, following Mastodon's
+   [profile verification](https://docs.joinmastodon.org/user/profile/#verification) page. Put a
+   link to the profile in the head of the site's home page, such as
+   `<link rel="me" href="https://mastodon.social/@handle">`. After that page is live, delete the
+   profile's **Website** field, save, add it back, and save again, so the server checks it.
 
 **Agent:** put the server's address in `skunkyard-post.toml`:
 

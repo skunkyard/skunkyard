@@ -1,7 +1,9 @@
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+
 from skunkyard_post import bluesky, cli, mastodon, postfile, settings, youtube
 
 TEMPLATE = (Path(__file__).parent.parent / "template-post.md").read_text()
@@ -243,6 +245,7 @@ def test_render_timeline_and_captions(tmp_path):
 
 def test_render_frames_fit_each_cut(tmp_path):
     from PIL import Image
+
     from skunkyard_post import render
 
     script = dict(render.DEFAULTS)
@@ -304,3 +307,59 @@ def test_render_mix_handles_a_silent_voice_and_ffmpeg_errors(tmp_path, monkeypat
     monkeypatch.setattr(render.subprocess, "run", fail)
     with pytest.raises(SystemExit, match="No such file"):
         render.mix({}, [0.0], 2.0, [tmp_path / "say-0.wav"], tmp_path / "a.wav", 1.0)
+
+
+def test_render_script_checks_pictures_and_transitions(tmp_path):
+    from skunkyard_post import render
+
+    (tmp_path / "f.ttf").write_bytes(b"x")
+    (tmp_path / "a.png").write_bytes(b"x")
+    script = tmp_path / "v.json"
+
+    def load(**extra):
+        script.write_text(json.dumps({"font": "f.ttf", "slides": [{"say": "Hi"}], **extra}))
+        return render.load(script)
+
+    with pytest.raises(SystemExit, match="more than one"):
+        load(slides=[{"say": "Hi", "image": "a.png", "page": "https://example.com/"}])
+    with pytest.raises(SystemExit, match="no page to record"):
+        load(slides=[{"say": "Hi", "image": "a.png", "animate": True}])
+    with pytest.raises(SystemExit, match="transition must be one of"):
+        load(transition={"type": "spin"})
+    with pytest.raises(SystemExit, match="at most 2 seconds"):
+        load(slides=[{"say": "Hi", "transition": {"type": "fade", "duration": 3}}])
+    loaded = load(colors={"caption": "#cc0000"}, transition={"type": "fade"},
+                  slides=[{"say": "Hi", "transition": {"duration": 1}}])
+    assert loaded["colors"]["credits"] == "#cc0000"  # credits follow the caption box unless set
+    assert loaded["slides"][0]["transition"] == {"type": "fade", "duration": 1}
+    assert load(colors={"credits": "#ffffff"})["colors"]["credits"] == "#ffffff"
+
+
+def test_render_plan_keeps_each_slide_on_its_line():
+    from skunkyard_post import render
+
+    cut, fade = {"type": "cut", "duration": 0.5}, {"type": "fade", "duration": 0.5}
+    frames, starts, overlaps = render.plan([2.0, 3.0, 4.0], [cut, fade, cut])
+    assert starts == [0, 60, 150] and overlaps == [0, 15, 0]
+    # The slide before a fade runs 15 frames longer, so the fade starts as the next slide does.
+    assert frames == [75, 90, 120]
+    with pytest.raises(SystemExit, match="longer than the slide"):
+        render.plan([2.0, 0.2], [cut, fade])
+
+
+def test_render_assemble_joins_with_cuts_transitions_and_clips(tmp_path, monkeypatch):
+    from skunkyard_post import render
+
+    runs = []
+    monkeypatch.setattr(render.subprocess, "run", lambda cmd, **kw: runs.append(cmd))
+    cut, fade = {"type": "cut", "duration": 0.5}, {"type": "fade", "duration": 0.5}
+    plan = render.plan([2.0, 3.0, 4.0], [cut, fade, cut])
+    parts = [(tmp_path / "0.png", None), (tmp_path / "1.png", tmp_path / "clip.webm"),
+             (tmp_path / "2.png", None)]
+    render.assemble(parts, plan, [cut, fade, cut], "wide", tmp_path / "a.wav", 9.0, tmp_path / "o.mp4")
+    cmd = runs[0]
+    graph = cmd[cmd.index("-filter_complex") + 1]
+    assert "xfade=transition=fade:duration=0.5:offset=2.0" in graph
+    assert "[j1][v2]concat=n=2:v=1:a=0,settb=1/30[j2]" in graph
+    assert "[2:v]fps=30,scale=980:496:force_original_aspect_ratio=decrease" in graph  # the clip
+    assert cmd[cmd.index("-map") + 1] == "[j2]" and "4:a" in cmd  # four pictures, then audio

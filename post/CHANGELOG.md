@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.2.0, 2026-12-09
+
+From projecttd's first render and setup:
+
+- The `render` extra includes spaCy's English language model, pinned from spaCy's own download
+  address. Before, the first render downloaded it with `uv pip install`, which put it in whatever
+  virtualenv was active instead of the tool's environment, so the render then failed.
+- `"animate": true` records a slide's page frame by frame for the length of the slide, so CSS
+  animations and a page's own `frame(t)` play in the video.
+- `transition` joins slides with a cut, a fade, a slide, or a wipe, with a duration. It's set
+  for the whole script, and a slide can change its own.
+- `video` makes an MP4 or WebM clip a slide's picture.
+- `page_vertical` gives a slide its own page for the vertical cut, captured at the vertical
+  picture box's size.
+- `colors.credits` sets the end card's text color; it's the caption box color unless set.
+- Videos have stereo sound. ffmpeg 9.1's AAC encoder never finished mono speech at 192 kbps,
+  so `render` hung at the last step.
+- `render` runs in a background job: every ffmpeg call takes `-nostdin`, since ffmpeg otherwise
+  stops to read the terminal.
+- A recording stops with a message when the page's own script throws or the page doesn't load,
+  and Chrome closes cleanly so its temporary profile is removed.
+- `SETUP.md`: create or choose the project's Google account first; Personal mode's app name and
+  consent screen as Google shows them; `~/.local/bin/skunkyard-post` before the PATH is updated;
+  and verifying the project's website on Mastodon.
+
 ## 1.1.1, 2026-12-06
 
 - `render` keeps the music at the script's level. Only the voice is normalized now; before, the

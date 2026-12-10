@@ -5,7 +5,7 @@ a person approves it by changing one line, and `skunkyard-post send` uploads it 
 project has signed in. It writes each post's link back into the file, and it won't post the same
 thing twice.
 
-Version 1.1.1. What changed in each version is in [`CHANGELOG.md`](CHANGELOG.md). Report a
+Version 1.2.0. What changed in each version is in [`CHANGELOG.md`](CHANGELOG.md). Report a
 problem at https://github.com/skunkyard/skunkyard/issues: say the version
 (`skunkyard-post --version`), the network, the command, and the error.
 
@@ -44,7 +44,7 @@ If a person pointed you here to set up posting for their project:
 Install a tagged version from GitHub. This puts the `skunkyard-post` command on your path:
 
 ```sh
-uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.1.1#subdirectory=post"
+uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.2.0#subdirectory=post"
 ```
 
 To add it to a Python project instead, use `uv add` with the same address.
@@ -149,10 +149,11 @@ It needs more than `send` does:
 - Install with the render extra and Python 3.12, which Kokoro needs:
 
   ```sh
-  uv tool install --python 3.12 "skunkyard-post[render] @ git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.1.1#subdirectory=post"
+  uv tool install --python 3.12 "skunkyard-post[render] @ git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.2.0#subdirectory=post"
   ```
 
-  The first render downloads the voice model and an English language model.
+  The render extra includes the English language model the voice needs. The first render
+  downloads the voice model.
 - `ffmpeg` (`brew install ffmpeg`).
 - Google Chrome, for slides that show a web page or an HTML file. Set `CHROME` to its path if
   it isn't in `/Applications`.
@@ -162,30 +163,53 @@ A script is a JSON file. Paths in it are relative to the script's own folder:
 ```json
 {
   "voice": "am_michael",
-  "colors": {"background": "#f4f1ea", "caption": "#16324f", "caption_text": "#ffffff"},
+  "colors": {"background": "#f4f1ea", "caption": "#16324f", "caption_text": "#ffffff",
+             "credits": "#16324f"},
   "logo": "brand/logo.png",
   "font": "/System/Library/Fonts/Supplemental/Arial Black.ttf",
   "music": {"file": "music/track.mp3", "level": 0.12},
   "credits": ["brought to you by example.com", "Music: Track by Artist, CC0"],
+  "transition": {"type": "fade", "duration": 0.5},
   "slides": [
     {"say": "The line the voice reads, and the caption."},
     {"say": "A page, captured in a headless browser.", "page": "slides/rankings.html"},
-    {"say": "An image file.", "image": "slides/chart.png"},
+    {"say": "A page that moves, recorded frame by frame, with its own vertical layout.",
+     "page": "slides/countdown.html", "page_vertical": "slides/countdown-vertical.html",
+     "animate": true},
+    {"say": "A video clip.", "video": "clips/replay.mp4",
+     "transition": {"type": "slideleft", "duration": 0.6}},
+    {"say": "An image file.", "image": "slides/chart.png", "transition": {"type": "cut"}},
     {"say": "Example dot com", "caption": "example.com"}
   ]
 }
 ```
 
 - **`slides`,** required. Each has `say`, the line the voice reads. `caption` shows different
-  text on screen and in the `.srt`, for names the voice reads wrong. `page` (a URL or an HTML
-  file) or `image` (a PNG or JPEG) is the picture; with neither, the slide shows the caption
-  alone.
+  text on screen and in the `.srt`, for names the voice reads wrong. The picture is one of
+  `page` (a URL or an HTML file), `image` (a PNG or JPEG), or `video` (an MP4 or WebM clip,
+  which loops if it's shorter than the slide and plays without its own sound). With none, the
+  slide shows the caption alone.
+- **`animate`:** `true` records the slide's page for as long as the slide lasts, at 30 frames a
+  second, instead of taking one picture. Each frame sets the page's CSS animations to that
+  frame's time, and calls the page's own `frame(t)` function, if it has one, with the time in
+  seconds since the slide began. Animate with CSS, or draw each frame in `frame(t)`. Timers
+  such as `setTimeout` don't follow the recording's clock. Recording is slower than a picture,
+  so leave it off for pages that don't move.
+- **`page_vertical`:** a page for the vertical cut only, captured at the vertical picture box's
+  size, 1000 × 1000. Without it, the vertical cut fits the wide page (1280 × 720) into that box.
+  `animate` applies to it too.
+- **`transition`:** how a slide starts: `cut` (the default), `fade`, `fadeblack`, `fadewhite`,
+  `dissolve`, `slideleft`, `slideright`, `slideup`, `slidedown`, `wipeleft`, or `wiperight`,
+  with a `duration` above 0 and at most 2 seconds (0.5 if left out). Set it on the script for
+  every slide and the end card, and on a slide to change that one. The transition overlaps the
+  end of the slide before it, so each slide still starts with its line.
 - **`voice`:** a Kokoro voice name, such as `am_michael` (the default) or `am_onyx`.
 - **`music`:** a track and its `level` under the voice, above 0 and at most 1; 0.175 if left
   out. Check
   the track's license allows use in a video.
 - **`colors`, `logo`, `font`, and `credits`** are optional. `credits` adds a 4-second end card.
-  The default font is a macOS system font, Arial Black.
+  Its text is `colors.credits`, which is the caption box color unless you set it. The default
+  font is a macOS system font, Arial Black.
 - A caption that won't fit its box stops the render with a message: about 120 characters in the
   wide cut. Shorten it, or split the slide.
 
