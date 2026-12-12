@@ -280,6 +280,7 @@ def test_render_mix_normalizes_only_the_voice(tmp_path, monkeypatch):
         assert normed == [c for c in graph if c.endswith("[voice]")]
         # Two passes: the second applies what the first measured, in one linear step.
         assert "measured_I=-30.0" in normed[0] and "linear=true" in normed[0]
+        assert "LRA=20:TP=-1" in normed[0]  # room to stay linear
         if script:
             assert "volume=0.2" in next(c for c in graph if c.endswith("[bed]"))
 

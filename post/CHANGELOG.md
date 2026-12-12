@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1, 2026-12-12
+
+- The voice reaches -16 LUFS on speech with pauses. loudnorm's second pass fell back from linear
+  to dynamic mode whenever the speech's loudness range passed 7 LU or the gain pushed peaks past
+  -2 dBTP, and then landed short. Both passes now allow a range of 20 LU and peaks to -1 dBTP.
+
 ## 1.3.0, 2026-12-11
 
 From projecttd, for posting from cron:

@@ -355,9 +355,11 @@ def mix(script, starts, total, voices, out, voice_end):
     # Only the voice is normalized: on the whole mix, loudnorm raised the music-only parts to
     # voice level. One pass on a track that's mostly silence misses -16 LUFS, so the first run
     # measures and the second applies the gain in one linear step.
+    # LRA=20 and TP=-1 keep it linear: at the defaults (7, -2), speech with pauses falls back to
+    # loudnorm's dynamic mode and lands short again.
     try:
         measure = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", *inputs, "-filter_complex",
-                                  ";".join([*graph, f"{voice},loudnorm=I=-16:print_format=json"]),
+                                  ";".join([*graph, f"{voice},loudnorm=I=-16:LRA=20:TP=-1:print_format=json"]),
                                   "-f", "null", "-"], check=True, capture_output=True, text=True)
     except subprocess.CalledProcessError as error:
         sys.exit(f"ffmpeg couldn't measure the voice: {error.stderr.strip()[-300:]}")
@@ -367,7 +369,7 @@ def mix(script, starts, total, voices, out, voice_end):
     m = json.JSONDecoder().raw_decode(measure.stderr, start)[0]
     # A silent voice measures -inf, which the second pass rejects; it has nothing to raise.
     norm = "" if m["input_i"] == "-inf" else (
-        f"loudnorm=I=-16:measured_I={m['input_i']}:measured_TP={m['input_tp']}"
+        f"loudnorm=I=-16:LRA=20:TP=-1:measured_I={m['input_i']}:measured_TP={m['input_tp']}"
         f":measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}"
         f":offset={m['target_offset']}:linear=true,")
     # loudnorm resamples to 192 kHz; aresample brings it back to a normal 48 kHz.
