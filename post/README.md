@@ -1,11 +1,11 @@
 # skunkyard-post
 
-One command posts a video and its text to YouTube, Bluesky, and Mastodon. You write a post file,
+One command posts a video and its text to YouTube, Bluesky, Mastodon, and X. You write a post file,
 a person approves it by changing one line, and `skunkyard-post send` uploads it everywhere your
 project has signed in. It writes each post's link back into the file, and it won't post the same
 thing twice.
 
-Version 1.3.1. What changed in each version is in [`CHANGELOG.md`](CHANGELOG.md). Report a
+Version 1.4.0. What changed in each version is in [`CHANGELOG.md`](CHANGELOG.md). Report a
 problem at https://github.com/skunkyard/skunkyard/issues: say the version
 (`skunkyard-post --version`), the network, the command, and the error.
 
@@ -15,6 +15,7 @@ problem at https://github.com/skunkyard/skunkyard/issues: say the version
 | YouTube Shorts | the vertical cut (9:16) as a Short, with the Shorts caption |
 | Mastodon | the wide cut, with the Short copy |
 | Bluesky | the vertical cut (or the wide cut, if there's no vertical one), with the Short copy |
+| X | the wide cut, with the Short copy or an `**X:**` block; no links, since X charges more for them |
 
 ## For an AI agent
 
@@ -44,7 +45,7 @@ If a person pointed you here to set up posting for their project:
 Install a tagged version from GitHub. This puts the `skunkyard-post` command on your path:
 
 ```sh
-uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.3.1#subdirectory=post"
+uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.4.0#subdirectory=post"
 ```
 
 To add it to a Python project instead, use `uv add` with the same address.
@@ -83,8 +84,8 @@ as cron, can't read the Keychain; for that, `auth export` writes the sign-ins to
 4. **Send it:** `skunkyard-post send posts/my-post.md`. Each post's link is added to the file's
    "Where it went" table as it goes up.
 
-To give Bluesky or Mastodon its own text, add a `**Bluesky:**` or `**Mastodon:**` copy block to
-the post file, written like the Short block. That network posts its own block, and the other
+To give Bluesky, Mastodon, or X its own text, add a `**Bluesky:**`, `**Mastodon:**`, or `**X:**`
+copy block to the post file, written like the Short block. That network posts its own block, and the other
 keeps the Short copy. Use it for a line one network's rules ask for, such as an AI disclosure on a
 Mastodon server that requires one.
 
@@ -96,9 +97,16 @@ failed ones. Fix the cause and run `send` again: networks already in "Where it w
 
 Options for `check` and `send`:
 
-- `--network youtube`, `youtube-shorts`, `mastodon`, or `bluesky`: only that network.
-- `--text`: the Short copy alone, with no video, to Mastodon and Bluesky.
+- `--network youtube`, `youtube-shorts`, `mastodon`, `bluesky`, or `x`: only that network.
+- `--text`: the Short copy alone, with no video, to Mastodon, Bluesky, and X.
 - `--privacy public`, `unlisted`, or `private`: who can see it on YouTube. The default is public.
+
+X charges for each post (its [pricing page](https://docs.x.com/x-api/getting-started/pricing),
+checked 2026-12-12: $0.015 a post, $0.200 a post with a link; a video upload is billed as another
+post). So the X copy may hold no link: `check` flags a URL or a bare domain such as
+`example.com`, which X also turns into a link, and `send` won't post it. Most projects give X
+its own `**X:**` block, under 280 characters as X counts them (an emoji counts 2), without the
+link the Short copy carries. X takes videos up to 140 seconds.
 
 ## Videos
 
@@ -151,7 +159,7 @@ It needs more than `send` does:
 - Install with the render extra and Python 3.12, which Kokoro needs:
 
   ```sh
-  uv tool install --python 3.12 "skunkyard-post[render] @ git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.3.1#subdirectory=post"
+  uv tool install --python 3.12 "skunkyard-post[render] @ git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.4.0#subdirectory=post"
   ```
 
   The render extra includes the English language model the voice needs. The first render

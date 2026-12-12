@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0, 2026-12-12
+
+- X: `skunkyard-post auth x` signs in with OAuth 2.0 (Authorization Code with PKCE) through the
+  browser, and `send` posts the wide cut with the Short copy or an `**X:**` block. X charges per
+  post, more with a link, so `check` flags and `send` refuses X copy with a URL or a bare
+  domain. The sign-in refreshes itself, and `auth export` includes it. `SETUP.md` section 7 has
+  the setup.
+
 ## 1.3.1, 2026-12-12
 
 - The voice reaches -16 LUFS on speech with pauses. loudnorm's second pass fell back from linear

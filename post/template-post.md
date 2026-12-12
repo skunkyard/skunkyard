@@ -22,8 +22,9 @@ Approved: no
 >
 > https://example.com/my-page/
 
-<!-- Optional: a **Bluesky:** or **Mastodon:** block here replaces the Short copy for that
-network only, such as for a disclosure one server's rules require. -->
+<!-- Optional: a **Bluesky:**, **Mastodon:**, or **X:** block here replaces the Short copy for
+that network only, such as for a disclosure one server's rules require. X's copy can have no
+link or domain name (X charges more for a post with a link) and at most 280 characters. -->
 
 **Video networks (Shorts caption):**
 

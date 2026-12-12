@@ -1,4 +1,4 @@
-"""skunkyard-post: post an approved post file to YouTube, Bluesky, and Mastodon."""
+"""skunkyard-post: post an approved post file to YouTube, Bluesky, Mastodon, and X."""
 
 import argparse
 import getpass
@@ -7,9 +7,9 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import __version__, bluesky, mastodon, postfile, settings, youtube
+from . import __version__, bluesky, mastodon, postfile, settings, x, youtube
 
-NETWORKS = ["youtube", "youtube-shorts", "mastodon", "bluesky"]
+NETWORKS = ["youtube", "youtube-shorts", "mastodon", "bluesky", "x"]
 
 
 @dataclass
@@ -24,9 +24,9 @@ class Job:
 def plan(text, config, text_only=False, only=None):
     """What send posts, in order: the default routing of the /post/ page.
 
-    The wide cut goes to YouTube and Mastodon. The vertical cut goes to YouTube Shorts and
+    The wide cut goes to YouTube, Mastodon, and X. The vertical cut goes to YouTube Shorts and
     Bluesky; with no vertical cut, Bluesky gets the wide cut and YouTube Shorts is skipped.
-    --text posts the Short copy alone to Mastodon and Bluesky.
+    --text posts the Short copy alone to Mastodon, Bluesky, and X.
     """
     vertical = postfile.video_line(text, vertical=True) is not None
     jobs = []
@@ -37,13 +37,14 @@ def plan(text, config, text_only=False, only=None):
             jobs.append(shorts)
     jobs.append(Job("mastodon", "Mastodon", config.item("mastodon"), False, text_only))
     jobs.append(Job("bluesky", "Bluesky", config.item("bluesky"), vertical, text_only))
+    jobs.append(Job("x", "X", config.item("x"), False, text_only))
     return [job for job in jobs if not only or job.key == only]
 
 
 def run(job, post_path, config, privacy):
     if job.key.startswith("youtube"):
         return youtube.upload(post_path, config, vertical=job.vertical, privacy=privacy)
-    module = mastodon if job.key == "mastodon" else bluesky
+    module = {"mastodon": mastodon, "bluesky": bluesky, "x": x}[job.key]
     return module.post(post_path, config, vertical=job.vertical, text_only=job.text_only)
 
 
@@ -61,6 +62,9 @@ def problem(job, text, config):
     try:
         if job.key.startswith("youtube"):
             youtube.metadata(text, config.root, job.vertical)
+        elif job.key == "x":
+            if why := x.copy_problem(postfile.short_copy(text, "X")):
+                return why
         else:
             copy = postfile.short_copy(text, job.name)
             limit = mastodon.MAX_CHARS if job.key == "mastodon" else bluesky.MAX_CHARS
@@ -123,6 +127,13 @@ def auth(args):
     os.environ.pop("SKUNKYARD_POST_ENV_FILE", None)
     if args.network == "export":
         return export(config, args.client_file)
+    if args.network == "x":
+        client_id = input("X app's OAuth 2.0 Client ID: ").strip()
+        client_secret = getpass.getpass("Client Secret (press Enter if the app has none): ").strip()
+        if not client_id:
+            sys.exit("Nothing was entered, so nothing was saved. Run this in your own terminal.")
+        x.auth(config, client_id, client_secret)
+        return
     if args.network == "youtube":
         print('If Google shows "Google hasn\'t verified this app" (an External app Google hasn\'t')
         print("verified), click Advanced, then the link to continue.")
@@ -141,7 +152,7 @@ def export(config, target):
     """Copies the project's Keychain sign-ins to a file a scheduled job can read."""
     if not target:
         sys.exit("Name the file: skunkyard-post auth export ~/.config/myproject/skunkyard-post.env")
-    names = ["youtube", "youtube-client", "bluesky", "mastodon"]
+    names = ["youtube", "youtube-client", "bluesky", "mastodon", "x"]
     items = {config.item(n): settings.keychain_get(config.item(n), n)
              for n in names if settings.keychain_has(config.item(n))}
     if not items:
@@ -165,7 +176,7 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
 
     a = commands.add_parser("auth", help="sign in once per network; run in the project folder")
-    a.add_argument("network", choices=["youtube", "bluesky", "mastodon", "export"],
+    a.add_argument("network", choices=["youtube", "bluesky", "mastodon", "x", "export"],
                    help="a network to sign in to, or export to copy the sign-ins to a file")
     a.add_argument("client_file", nargs="?",
                    help="youtube: the OAuth client JSON file; export: the file to write")

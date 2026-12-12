@@ -21,7 +21,7 @@ when a step doesn't match what you see, read the linked page again.
 
    ```sh
    brew install ffmpeg
-   uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.3.1#subdirectory=post"
+   uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.4.0#subdirectory=post"
    skunkyard-post --version
    ```
 
@@ -270,3 +270,45 @@ export` again.
 
 If something fails, report it at https://github.com/skunkyard/skunkyard/issues with the version,
 the network, the command, and the error, with any keys or tokens removed.
+
+## 7. X (optional, paid)
+
+X charges for each post, so it's off until a project signs in to it. X's
+[pricing page](https://docs.x.com/x-api/getting-started/pricing), checked 2026-12-12: "Post:
+Create" costs "$0.015 per request", and "Post: Create (with URL)" costs "$0.200 per request".
+A video upload is billed as another post, so a video post costs about $0.03. The tool refuses X
+copy with a link (see the README).
+
+### Create the app
+
+**Person,** following X's [Apps](https://docs.x.com/fundamentals/developer-apps) page:
+
+1. Sign in to the [Developer Console](https://console.x.com) with the project's X account, and
+   click **Create App**. Give it a name, a description, and a use case.
+2. In the app's user authentication settings, set up OAuth 2.0 as a **Native App**. A native
+   app has no client secret; X's docs call it a public client for desktop apps.
+3. Add this callback URL exactly: `http://127.0.0.1:8735/callback`. Add the project's website
+   where X asks for one.
+4. Copy the **OAuth 2.0 Client ID** from the app's **Keys and tokens** page.
+5. Save a payment card and buy credits in the Developer Console. The pricing page says new
+   accounts get "$20 in free X API credits when you save your first eligible payment card".
+
+### Sign the tool in
+
+1. **Person:** in your own terminal, from the project's root folder, run `skunkyard-post auth x`
+   and paste the Client ID. Press Enter at the secret prompt for a Native App.
+2. **Person:** X's sign-in opens in the browser. Pick the project's account and approve. The
+   tool asks for these scopes: `tweet.read tweet.write users.read media.write offline.access`.
+   `offline.access` keeps the sign-in working after the first two hours.
+3. The terminal prints `Signed in to X.` For a scheduled job, run `auth export` again so the
+   file has the X sign-in too.
+
+X replaces the sign-in's refresh token each time it refreshes, about every two hours of use, and
+the old one stops working. After an export, the Keychain and the file each hold a copy, and the
+first to refresh breaks the other. So post to X from one place: the scheduled job or the Mac.
+If you post from the Mac after an export, run `auth x` and `auth export` again.
+
+### Check it
+
+Give the post file an `**X:**` block without a link, then run `skunkyard-post check <post file>`:
+X says "would post", or names the problem. A post's link is `https://x.com/i/status/<id>`.

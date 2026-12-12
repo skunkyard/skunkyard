@@ -1,4 +1,4 @@
-"""Post an approved post file's video and copy to YouTube, Bluesky, and Mastodon."""
+"""Post an approved post file's video and copy to YouTube, Bluesky, Mastodon, and X."""
 
 from importlib.metadata import version
 

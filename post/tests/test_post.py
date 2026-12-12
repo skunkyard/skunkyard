@@ -101,13 +101,14 @@ def test_plan_follows_the_post_page_routing(project):
     config = settings.find(post.parent)
     jobs = [(j.name, j.vertical) for j in cli.plan(POST, config)]
     assert jobs == [
-        ("YouTube", False), ("YouTube Shorts", True), ("Mastodon", False), ("Bluesky", True)
+        ("YouTube", False), ("YouTube Shorts", True), ("Mastodon", False), ("Bluesky", True),
+        ("X", False),
     ]
     wide_only = POST.replace("- Vertical cut:", "- Note:")
     assert [(j.name, j.vertical) for j in cli.plan(wide_only, config)] == [
-        ("YouTube", False), ("Mastodon", False), ("Bluesky", False)
+        ("YouTube", False), ("Mastodon", False), ("Bluesky", False), ("X", False)
     ]
-    assert [j.name for j in cli.plan(POST, config, text_only=True)] == ["Mastodon", "Bluesky"]
+    assert [j.name for j in cli.plan(POST, config, text_only=True)] == ["Mastodon", "Bluesky", "X"]
     assert [j.name for j in cli.plan(POST, config, only="bluesky")] == ["Bluesky"]
 
 
@@ -130,7 +131,7 @@ def test_send_skips_unsigned_networks_and_keeps_going(project, monkeypatch, caps
     with pytest.raises(SystemExit, match="Failed: Mastodon, Bluesky"):
         cli.main(["send", str(post)])
     out = capsys.readouterr().out
-    assert sent == ["Mastodon", "Bluesky"]
+    assert sent == ["Mastodon", "Bluesky", "X"]
     assert "YouTube: skipped, not signed in" in out
     assert "Mastodon: failed: server said no" in out
     assert "Bluesky: failed: no network" in out
@@ -449,3 +450,66 @@ def test_auth_saves_to_the_keychain_even_with_the_env_file_set(tmp_path, monkeyp
                         lambda cmd, **k: saved.append(cmd) or SimpleNamespace(returncode=0))
     cli.main(["auth", "bluesky"])
     assert saved[0][:2] == ["security", "add-generic-password"] and "demo-bluesky" in saved[0]
+
+
+def test_x_copy_refuses_links_and_long_text():
+    from skunkyard_post import x
+
+    assert x.copy_problem("A new guide on post-quantum locks, with a video.") is None
+    assert "link" in x.copy_problem("Read it at https://example.com/guide")
+    assert "link" in x.copy_problem("Read it at example.com")  # X links bare domains too
+    assert "link" in x.copy_problem("See www.example")
+    assert "280" in x.copy_problem("a" * 281)
+    assert x.weighted_length("Hi \U0001F44B") == 5  # X counts an emoji as 2
+    assert x.copy_problem("a" * 270 + "\U0001F44B" * 6) is not None  # 282 on X, 276 code points
+
+
+def test_x_uploads_the_video_then_posts_and_records_it(tmp_path, monkeypatch):
+    from skunkyard_post import x
+
+    calls = []
+    replies = iter([
+        {"data": {"id": "m1"}},  # initialize
+        {}, {},  # two appends
+        {"data": {"id": "m1", "processing_info": {"state": "pending", "check_after_secs": 0}}},
+        {"data": {"processing_info": {"state": "succeeded"}}},  # status
+        {"data": {"id": "123"}},  # the post
+    ])
+
+    def fake_call(method, path, token, body=None, content_type="application/json"):
+        calls.append((method, path.split("?")[0]))
+        return next(replies)
+
+    monkeypatch.setattr(x, "call", fake_call)
+    monkeypatch.setattr(x, "CHUNK", 4)
+    monkeypatch.setattr(x, "access_token", lambda settings: "tok")
+    (tmp_path / "v.mp4").write_bytes(b"12345678")
+    post = tmp_path / "post.md"
+    post.write_text("Approved: yes\n\n- Asset: `v.mp4`\n\n**Short:**\n\n> A new video.\n\n"
+                    "## Where it went\n\n| Network | Date | URL |\n|---|---|---|\n")
+    url = x.post(post, SimpleNamespace(root=tmp_path, item=lambda n: f"demo-{n}"))
+    assert url == "https://x.com/i/status/123"
+    assert [p for _, p in calls] == [
+        "/2/media/upload/initialize", "/2/media/upload/m1/append", "/2/media/upload/m1/append",
+        "/2/media/upload/m1/finalize", "/2/media/upload", "/2/tweets"]
+    assert "| X |" in post.read_text() and url in post.read_text()
+
+
+def test_x_refresh_saves_the_new_refresh_token(monkeypatch):
+    from skunkyard_post import x
+
+    saved = {"client_id": "cid", "client_secret": "", "access_token": "old",
+             "refresh_token": "r1", "expires_at": 0}
+    store = {}
+    monkeypatch.setattr(x, "keychain_get", lambda item, hint: json.dumps(saved))
+    monkeypatch.setattr(x, "keychain_set", lambda item, value: store.update({item: value}))
+    sent = {}
+
+    def fake_token(fields, client):
+        sent.update(fields)
+        return {"access_token": "new", "refresh_token": "r2", "expires_in": 7200}
+
+    monkeypatch.setattr(x, "_token_request", fake_token)
+    token = x.access_token(SimpleNamespace(item=lambda n: f"demo-{n}"))
+    assert token == "new" and sent["refresh_token"] == "r1"
+    assert json.loads(store["demo-x"])["refresh_token"] == "r2"  # X rotates it on each refresh

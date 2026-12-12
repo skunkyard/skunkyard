@@ -24,8 +24,8 @@ def blockquote_after(text, label):
 
 
 def short_copy(text, network=None):
-    """The network's own copy block (**Bluesky:** or **Mastodon:**) if the file has one, else
-    the Short copy."""
+    """The network's own copy block (**Bluesky:**, **Mastodon:**, or **X:**) if the file has one,
+    else the Short copy."""
     if network and re.search(rf"^\*\*{network}[^\n]*\*\*\n+>", text, re.MULTILINE):
         return blockquote_after(text, network)
     return blockquote_after(text, "Short")
