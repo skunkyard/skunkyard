@@ -379,3 +379,72 @@ def test_render_credits_wrap_to_the_frame(tmp_path):
     red = [x for x in range(image.width) for y in range(image.height // 2, image.height, 4)
            if image.getpixel((x, y)) == (255, 0, 0)]
     assert red and min(red) > 0 and max(red) < image.width - 1  # no text runs off an edge
+
+
+def test_env_file_replaces_the_keychain_for_scheduled_jobs(tmp_path, monkeypatch):
+    env = tmp_path / "skunkyard-post.env"
+    env.write_text("demo-bluesky=app-pass\n")
+    env.chmod(0o644)
+    monkeypatch.setenv("SKUNKYARD_POST_ENV_FILE", str(env))
+    monkeypatch.setattr(settings.subprocess, "run", lambda *a, **k: pytest.fail("used the Keychain"))
+    with pytest.raises(SystemExit, match="chmod 600"):  # others could read the sign-ins
+        settings.keychain_get("demo-bluesky", "bluesky")
+    env.chmod(0o600)
+    assert settings.keychain_get("demo-bluesky", "bluesky") == "app-pass"
+    assert settings.keychain_has("demo-bluesky") and not settings.keychain_has("demo-mastodon")
+    with pytest.raises(SystemExit, match="auth export"):
+        settings.keychain_get("demo-mastodon", "mastodon")
+    settings.keychain_set("demo-youtube", '{"token": "new"}')  # YouTube's refresh writes back
+    assert settings.keychain_get("demo-youtube", "youtube") == '{"token": "new"}'
+    assert oct(env.stat().st_mode & 0o777) == "0o600"
+
+
+def test_auth_export_writes_the_keychain_sign_ins_to_a_private_file(tmp_path, monkeypatch):
+    (tmp_path / "skunkyard-post.toml").write_text('keychain_prefix = "demo"\n')
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("SKUNKYARD_POST_ENV_FILE", str(tmp_path / "old.env"))  # ignored by export
+    keychain = {"demo-bluesky": "app-pass", "demo-youtube-client": '{\n  "installed": {}\n}'}
+
+    def security(cmd, **kw):
+        value = keychain.get(cmd[cmd.index("-s") + 1])
+        return SimpleNamespace(returncode=0 if value else 44, stdout=value or "")
+
+    monkeypatch.setattr(settings.subprocess, "run", security)
+    out = tmp_path / "secrets" / "post.env"
+    cli.main(["auth", "export", str(out)])
+    assert out.read_text() == 'demo-youtube-client={"installed":{}}\ndemo-bluesky=app-pass\n'
+    assert oct(out.stat().st_mode & 0o777) == "0o600"
+
+
+def test_env_file_writes_never_follow_a_planted_link(tmp_path):
+    victim = tmp_path / "victim"
+    victim.write_text("keep me\n")
+    (tmp_path / ".post.env.tmp").symlink_to(victim)  # the old fixed temp name
+    settings.write_env(tmp_path / "post.env", {"demo-bluesky": "app-pass"})
+    assert victim.read_text() == "keep me\n"
+    assert not (tmp_path / "post.env").is_symlink()
+    assert oct((tmp_path / "post.env").stat().st_mode & 0o777) == "0o600"
+    assert sorted(p.name for p in tmp_path.iterdir()) == [".post.env.tmp", "post.env", "victim"]
+
+
+def test_no_keychain_gives_a_message_not_a_traceback(monkeypatch):
+    monkeypatch.delenv("SKUNKYARD_POST_ENV_FILE", raising=False)
+
+    def missing(*a, **k):
+        raise FileNotFoundError("security")
+
+    monkeypatch.setattr(settings.subprocess, "run", missing)
+    with pytest.raises(SystemExit, match="no macOS Keychain"):
+        settings.keychain_get("demo-bluesky", "bluesky")
+
+
+def test_auth_saves_to_the_keychain_even_with_the_env_file_set(tmp_path, monkeypatch):
+    (tmp_path / "skunkyard-post.toml").write_text('keychain_prefix = "demo"\n')
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("SKUNKYARD_POST_ENV_FILE", str(tmp_path / "post.env"))
+    monkeypatch.setattr(cli.getpass, "getpass", lambda prompt: "app-pass")
+    saved = []
+    monkeypatch.setattr(settings.subprocess, "run",
+                        lambda cmd, **k: saved.append(cmd) or SimpleNamespace(returncode=0))
+    cli.main(["auth", "bluesky"])
+    assert saved[0][:2] == ["security", "add-generic-password"] and "demo-bluesky" in saved[0]

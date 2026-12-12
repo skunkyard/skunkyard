@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.0, 2026-12-11
+
+From projecttd, for posting from cron:
+
+- `skunkyard-post auth export <file>` copies the project's Keychain sign-ins to a file readable
+  only by you. With `SKUNKYARD_POST_ENV_FILE` set to that file, `check` and `send` read the
+  sign-ins from it instead of the Keychain, which a scheduled job can't read. YouTube's refreshed
+  sign-in is written back to the file. `SETUP.md` has a section on posting from a scheduled job.
+- `auth` always saves to the Keychain, and a Keychain call on a machine without one, such as
+  Linux, stops with a message.
+
 ## 1.2.1, 2026-12-10
 
 - A long credits line wraps to the end card's width. In the vertical cut it ran off both edges

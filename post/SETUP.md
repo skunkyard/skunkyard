@@ -21,7 +21,7 @@ when a step doesn't match what you see, read the linked page again.
 
    ```sh
    brew install ffmpeg
-   uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.2.1#subdirectory=post"
+   uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.3.0#subdirectory=post"
    skunkyard-post --version
    ```
 
@@ -230,6 +230,43 @@ checks against 500.
    test, so a later `send` skips YouTube, and the unlisted test stays the only upload. Delete the
    test video in YouTube Studio afterward.
 5. Run `skunkyard-post send <post file>`.
+
+## 6. Post from a scheduled job
+
+A scheduled job, such as cron, runs outside your login session and can't read the Keychain:
+`check` says every network is "not signed in". Give the job a sign-in file instead.
+
+1. **Person:** sign in to each network as above, in your own terminal on the Mac.
+2. **Agent:** from the project's root folder, copy the sign-ins to a file outside the project,
+   so it can never be committed:
+
+   ```sh
+   skunkyard-post auth export ~/.config/myproject/skunkyard-post.env
+   ```
+
+   The file holds one `name=value` line per sign-in and is readable only by you (mode 600).
+   Anyone who can read it can post as the project, so keep it out of git, backups you share, and
+   chat.
+3. **Agent:** in the job, set `SKUNKYARD_POST_ENV_FILE` to the file's path, and use full paths,
+   since cron's `PATH` is short. For example, a crontab line that sends a post every day at 15:00:
+
+   ```sh
+   0 15 * * * cd /path/to/project && SKUNKYARD_POST_ENV_FILE=$HOME/.config/myproject/skunkyard-post.env $HOME/.local/bin/skunkyard-post send posts/today.md >> /tmp/skunkyard-post.log 2>&1
+   ```
+
+   With the variable set, skunkyard-post reads only the file, never the Keychain, and refuses a
+   file anyone else can read. When YouTube refreshes its sign-in, the new one is written back to
+   the file.
+4. Each post file still needs `Approved: yes` before `send` posts it.
+
+Two things cron does on a Mac: it skips a run while the Mac is asleep and doesn't make it up
+later, so keep the Mac awake at the scheduled time; and it can't read a project in Documents,
+Desktop, or Downloads unless it has Full Disk Access (System Settings > Privacy & Security), so
+keep the project elsewhere.
+
+The file works on any machine that runs the job; the sign-ins start on a Mac, because `auth`
+saves them to the Keychain. After you sign in again, for example when Google asks, run `auth
+export` again.
 
 If something fails, report it at https://github.com/skunkyard/skunkyard/issues with the version,
 the network, the command, and the error, with any keys or tokens removed.

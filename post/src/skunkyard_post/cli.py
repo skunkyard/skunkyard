@@ -2,6 +2,7 @@
 
 import argparse
 import getpass
+import os
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -118,6 +119,10 @@ def send(args):
 
 def auth(args):
     config = settings.find(Path.cwd())
+    # auth always reads and writes the Keychain; auth export then copies it to the file.
+    os.environ.pop("SKUNKYARD_POST_ENV_FILE", None)
+    if args.network == "export":
+        return export(config, args.client_file)
     if args.network == "youtube":
         print('If Google shows "Google hasn\'t verified this app" (an External app Google hasn\'t')
         print("verified), click Advanced, then the link to continue.")
@@ -132,6 +137,22 @@ def auth(args):
     print(f"Saved to the Keychain as {item}.")
 
 
+def export(config, target):
+    """Copies the project's Keychain sign-ins to a file a scheduled job can read."""
+    if not target:
+        sys.exit("Name the file: skunkyard-post auth export ~/.config/myproject/skunkyard-post.env")
+    names = ["youtube", "youtube-client", "bluesky", "mastodon"]
+    items = {config.item(n): settings.keychain_get(config.item(n), n)
+             for n in names if settings.keychain_has(config.item(n))}
+    if not items:
+        sys.exit("No sign-ins in the Keychain for this project. Run skunkyard-post auth first.")
+    path = Path(target).expanduser()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    settings.write_env(path, items)
+    print(f"Wrote {len(items)} sign-ins to {path}, readable only by you. A scheduled job sets")
+    print(f"SKUNKYARD_POST_ENV_FILE={path} to use them. Anyone who can read it can post as you.")
+
+
 def render_script(args):
     from . import render  # imported here: it needs the render extra, which send doesn't
 
@@ -144,8 +165,10 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
 
     a = commands.add_parser("auth", help="sign in once per network; run in the project folder")
-    a.add_argument("network", choices=["youtube", "bluesky", "mastodon"])
-    a.add_argument("client_file", nargs="?", help="YouTube only: the OAuth client JSON file")
+    a.add_argument("network", choices=["youtube", "bluesky", "mastodon", "export"],
+                   help="a network to sign in to, or export to copy the sign-ins to a file")
+    a.add_argument("client_file", nargs="?",
+                   help="youtube: the OAuth client JSON file; export: the file to write")
     a.set_defaults(func=auth)
 
     for name, func, text in [

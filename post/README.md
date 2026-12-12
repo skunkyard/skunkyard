@@ -5,7 +5,7 @@ a person approves it by changing one line, and `skunkyard-post send` uploads it 
 project has signed in. It writes each post's link back into the file, and it won't post the same
 thing twice.
 
-Version 1.2.1. What changed in each version is in [`CHANGELOG.md`](CHANGELOG.md). Report a
+Version 1.3.0. What changed in each version is in [`CHANGELOG.md`](CHANGELOG.md). Report a
 problem at https://github.com/skunkyard/skunkyard/issues: say the version
 (`skunkyard-post --version`), the network, the command, and the error.
 
@@ -44,7 +44,7 @@ If a person pointed you here to set up posting for their project:
 Install a tagged version from GitHub. This puts the `skunkyard-post` command on your path:
 
 ```sh
-uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.2.1#subdirectory=post"
+uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.3.0#subdirectory=post"
 ```
 
 To add it to a Python project instead, use `uv add` with the same address.
@@ -67,7 +67,9 @@ Cloud OAuth client YouTube needs, signing the tool in, and checking it all works
    no network at all, or if the one network you named with `--network` isn't signed in.
 
 Nothing is written to disk: the sign-ins live in the macOS Keychain, as `<prefix>-bluesky`,
-`<prefix>-mastodon`, `<prefix>-youtube`, and `<prefix>-youtube-client`.
+`<prefix>-mastodon`, `<prefix>-youtube`, and `<prefix>-youtube-client`. A scheduled job, such
+as cron, can't read the Keychain; for that, `auth export` writes the sign-ins to a private file
+(see [Post from a scheduled job](SETUP.md#6-post-from-a-scheduled-job)).
 
 ## Post
 
@@ -149,7 +151,7 @@ It needs more than `send` does:
 - Install with the render extra and Python 3.12, which Kokoro needs:
 
   ```sh
-  uv tool install --python 3.12 "skunkyard-post[render] @ git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.2.1#subdirectory=post"
+  uv tool install --python 3.12 "skunkyard-post[render] @ git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.3.0#subdirectory=post"
   ```
 
   The render extra includes the English language model the voice needs. The first render
