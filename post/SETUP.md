@@ -279,24 +279,45 @@ Create" costs "$0.015 per request", and "Post: Create (with URL)" costs "$0.200 
 A video upload is billed as another post, so a video post costs about $0.03. The tool refuses X
 copy with a link (see the README).
 
+### If the account already has an app
+
+Create a new app for skunkyard-post, and leave the existing one alone. An app made before
+December 1, 2026 may use OAuth 1.0a with four static keys; a new app keeps those keys and
+whatever uses them working, since nothing about the old app changes. Skunk Yard did the same
+on 2026-12-12. Whether adding OAuth 2.0 settings to an old app changes its keys isn't something
+we've tested.
+
 ### Create the app
 
-**Person:** create the app in the [Developer Console](https://console.x.com), signed in with the
-project's X account, following X's [Apps](https://docs.x.com/fundamentals/developer-apps) page.
-In the app's authentication settings, use these values:
+**Person,** in the [Developer Console](https://console.x.com), signed in with the project's X
+account. X's [Apps](https://docs.x.com/fundamentals/developer-apps) page describes the console.
+The labels in quotes are the ones X showed on 2026-12-12; tell us if yours differ.
 
-| Setting | Value |
-|---|---|
-| Type of app | **Native app** (a public client, with no client secret) |
-| Callback URI / redirect URL | `http://127.0.0.1:8735/callback`, exactly |
-| Website URL | the project's website |
-| App permissions | **Read and write**; X says these apply only to OAuth 1.0a, which apps created on or after December 1, 2026 don't have |
-| Request email from users | off |
+1. Click **Create App**. Give it a name that says what it's for, such as "Skunk Yard Video
+   Posting", and a description and use case. For the use case, describe posting your own content
+   to your own account, for example: "We use the X API only to post our own content to our own
+   X account: when we publish, our tool uploads a short video and creates one post. A person
+   approves every post. We don't read, collect, or store other users' data, and we don't follow,
+   like, reply, or send messages." (These three labels weren't recorded; check them.)
+2. Open the app's **Authentication settings** and fill in the form:
 
-Then copy the **OAuth 2.0 Client ID** from the app's **Keys and tokens** page. The tool doesn't
-use the consumer key, its secret, or the bearer token on that page; keep them private. Save a
-payment card and buy credits in the Developer Console; the pricing page says new accounts get
-"$20 in free X API credits when you save your first eligible payment card".
+   | Field, as X labels it | What to enter |
+   |---|---|
+   | "App permissions" | **Read and write**, not "Read" (the tool posts and uploads video) and not "Read and write and Direct message" (it never reads or sends messages). X notes these apply only to OAuth 1.0a, which apps created on or after December 1, 2026 don't have; the OAuth 2.0 scopes come at sign-in. |
+   | "Request email from users" | off: the tool never reads email, and turning it on requires the two policy URLs below |
+   | "Type of app" | **Native app** ("Public client"), not "Web app, automated app or bot" ("Confidential client"). The tool runs on your machine, where a secret can't be kept safe, so it signs in without one; a confidential client would need a Client Secret pasted into `auth x` and kept with the sign-in, for no gain. |
+   | "Callback URI / redirect URL" | `http://127.0.0.1:8735/callback`, exactly |
+   | "Website URL" | the project's website, such as `https://skunkyard.com` |
+   | "Organization name", "Organization URL" | up to you: the project's name and website, or blank; the tool doesn't use them |
+   | "Terms of Service", "Privacy Policy" | up to you: the project's pages if it has them, or blank; X requires them only to request email |
+
+   Save. Proof: the form saves without an error.
+3. Open the app's **Keys and tokens** page and copy the **OAuth 2.0 Client ID**; it stays on
+   that page. X may show the other values only once: when Skunk Yard set up its app, the
+   consumer key and its secret disappeared after leaving the page. The tool uses none of them
+   (the consumer key, its secret, the bearer token), but save them in a password manager before
+   you leave. Then sign the tool in at once, below, while the page is open.
+   Proof: you have a Client ID, a long string of letters and numbers.
 
 ### Sign the tool in
 
@@ -305,8 +326,21 @@ payment card and buy credits in the Developer Console; the pricing page says new
 2. **Person:** X's sign-in opens in the browser. Pick the project's account and approve. The
    tool asks for these scopes: `tweet.read tweet.write users.read media.write offline.access`.
    `offline.access` keeps the sign-in working after the first two hours.
-3. The terminal prints `Signed in to X.` For a scheduled job, run `auth export` again so the
-   file has the X sign-in too.
+3. The terminal prints `Signed in to X. Saved as <prefix>-x.`, and the browser says "the X
+   sign-in is done". Proof: both messages.
+
+### Buy credits
+
+**Person:** after the sign-in, buy credits in the Developer Console; X charges each post against
+them. With none left, a post fails: projecttd got HTTP 402, "credits depleted", on 2026-12-12. The
+pricing page says new accounts get "$20 in free X API credits when you save your first eligible
+payment card", so an account that has already saved a card doesn't get it again. projecttd found
+on 2026-12-13 that a card already saved on another X developer account didn't get the $20 either,
+so give each account its own card to get it. The page also mentions a matched first auto-recharge,
+up to $50. (The billing page's label wasn't recorded; check it.) Proof: the console shows a credit
+balance above zero.
+
+For a scheduled job, run `auth export` now, so the file has the X sign-in too.
 
 X replaces the sign-in's refresh token each time it refreshes, about every two hours of use, and
 the old one stops working. After an export, the Keychain and the file each hold a copy, and the
