@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.1, 2026-12-13
+
+- `SETUP.md` section 7 (X) quotes each field and option of X's app form, with what to choose
+  and why; says to create a new app beside an existing one; signs the tool in before buying
+  credits, since X may show some keys only once; and gives proof for each step. Docs only.
+
 ## 1.5.0, 2026-12-12
 
 - A line for each network in the post file, such as `- X: text, link` or `- Mastodon: skip`,
