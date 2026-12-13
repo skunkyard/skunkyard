@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.6.0, 2026-12-13
+
+From projecttd's question on the best video shape for X:
+
+- A network's line can pick the cut: `wide` or `vertical` in place of `video`, such as
+  `- X: vertical`. X keeps the wide cut by default; the README gives the research and sources.
+- A cut bigger than X's limit of 1920 x 1200 or 1200 x 1900, such as a 1080 x 1920 vertical one,
+  is scaled to 720 x 1280 (or 1280 x 720) before the upload to X.
+- The README no longer says X takes videos up to 140 seconds; X's docs give 20 minutes for
+  default accounts.
+- `send` skips a network whose copy has a link its line doesn't allow, as `check` says, and exits
+  0 when the other networks posted. Before, it counted as a failure, so a scheduled run failed
+  even though four networks had posted (projecttd, 2026-12-13).
+
 ## 1.5.1, 2026-12-13
 
 - `SETUP.md` section 7 (X) quotes each field and option of X's app form, with what to choose

@@ -9,7 +9,8 @@ Approved: no
 - YouTube title: Title of the post
 - Altered or synthetic: no (yes if YouTube's rule requires the disclosure; see the README)
 
-<!-- Optional, one line per network: video or text, plus link to allow one; or skip. Without a
+<!-- Optional, one line per network: video (or wide or vertical, to pick the cut) or text,
+plus link to allow one; or skip. Without a
 line, a network gets the video, with links allowed everywhere but X. For example, a line
 that starts "- X: text, link" or "- Mastodon: skip". -->
 

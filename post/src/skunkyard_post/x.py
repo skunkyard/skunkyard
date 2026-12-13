@@ -15,7 +15,9 @@ import hashlib
 import http.server
 import json
 import secrets
+import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -172,6 +174,28 @@ def multipart(fields, file_field, data):
     return b"".join(parts) + data + f"\r\n--{boundary}--\r\n".encode(), boundary
 
 
+# The largest videos X takes: 1920 x 1200 and 1200 x 1900, from a search result quoting X's help
+# center (help.x.com refused a fetch on 2026-12-13). A bigger cut, such as a 1080 x 1920 vertical
+# one, is scaled to X's recommended 1280 x 720 or 720 x 1280 before upload.
+MAX_W, MAX_H = 1920, 1900
+
+
+def fit(video, out):
+    """The video itself if it's within X's size limits, else a copy scaled down into out."""
+    probe = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                            "stream=width,height", "-of", "json", str(video)],
+                           capture_output=True, text=True, check=True)
+    stream = json.loads(probe.stdout)["streams"][0]
+    w, h = stream["width"], stream["height"]
+    if w <= MAX_W and h <= MAX_H and min(w, h) <= 1200:
+        return video
+    scale = "720:-2" if h > w else "-2:720"
+    subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(video), "-vf",
+                    f"scale={scale}", "-c:v", "libx264", "-crf", "20", "-c:a", "copy",
+                    "-movflags", "+faststart", str(out)], check=True)
+    return out
+
+
 def upload(video, token):
     """The media id of an uploaded, processed video."""
     size = video.stat().st_size
@@ -208,7 +232,8 @@ def post(post_path, settings, vertical=False, text_only=False):
     token = access_token(settings)
     body = {"text": copy}
     if video:
-        body["media"] = {"media_ids": [upload(video, token)]}
+        with tempfile.TemporaryDirectory() as tmp:
+            body["media"] = {"media_ids": [upload(fit(video, Path(tmp) / video.name), token)]}
     posted = call("POST", "/2/tweets", token, body)["data"]
     url = f"https://x.com/i/status/{posted['id']}"
     path.write_text(postfile.record(text, "X", url, datetime.date.today().isoformat()))

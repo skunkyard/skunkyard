@@ -128,11 +128,11 @@ def test_send_skips_unsigned_networks_and_keeps_going(project, monkeypatch, caps
             raise OSError("no network")
 
     monkeypatch.setattr(cli, "run", fake_run)
-    with pytest.raises(SystemExit, match="Failed: Mastodon, Bluesky, X"):
+    with pytest.raises(SystemExit, match="Failed: Mastodon, Bluesky\\."):
         cli.main(["send", str(post)])
     out = capsys.readouterr().out
     assert sent == ["Mastodon", "Bluesky"]  # X isn't sent: its copy has a link, and nothing is billed
-    assert "X: failed: the X copy has a link" in out
+    assert "X: skipped, the X copy has a link" in out  # a skip, as check says, not a failure
     assert "YouTube: skipped, not signed in" in out
     assert "Mastodon: failed: server said no" in out
     assert "Bluesky: failed: no network" in out
@@ -487,6 +487,7 @@ def test_x_uploads_the_video_then_posts_and_records_it(tmp_path, monkeypatch):
     monkeypatch.setattr(x, "call", fake_call)
     monkeypatch.setattr(x, "CHUNK", 4)
     monkeypatch.setattr(x, "access_token", lambda settings: "tok")
+    monkeypatch.setattr(x, "fit", lambda video, out: video)  # the bytes aren't a real video
     (tmp_path / "v.mp4").write_bytes(b"12345678")
     post = tmp_path / "post.md"
     post.write_text("Approved: yes\n\n- Asset: `v.mp4`\n\n**Short:**\n\n> A new video.\n\n"
@@ -529,11 +530,11 @@ def test_network_lines_choose_text_video_link_or_skip(project):
     assert jobs == {"Bluesky": False, "X": True}
     assert postfile.link_allowed(custom, "X") and not postfile.link_allowed(custom, "Bluesky")
     assert postfile.link_allowed(POST, "Mastodon") and not postfile.link_allowed(POST, "X")
-    with pytest.raises(SystemExit, match="video only"):
+    with pytest.raises(SystemExit, match="only video or skip"):
         cli.plan(POST.replace("- YouTube title:", "- YouTube: text\n- YouTube title:"), config)
     with pytest.raises(SystemExit, match="use any of"):
         postfile.choices("- X: video, links\n", "X")
-    with pytest.raises(SystemExit, match="video or text"):
+    with pytest.raises(SystemExit, match="or text, plus link"):
         postfile.choices("- X: video, text\n", "X")
     assert postfile.choices("- YouTube title: My post\n", "YouTube") is None  # a different line
     assert postfile.choices("- Mastodon:   \n", "Mastodon") is None  # an empty line is no line
@@ -558,3 +559,52 @@ def test_check_shows_each_networks_choice_and_xs_cost(project, monkeypatch, caps
     cli.main(["check", str(post)])
     out = capsys.readouterr().out
     assert "Bluesky: skip, the Bluesky copy has a link" in out  # its line doesn't say link
+
+
+def test_network_lines_choose_the_cut(project):
+    _, post = project
+    config = settings.find(post.parent)
+    lines = "- X: vertical\n- Bluesky: wide, link\n"
+    custom = POST.replace("- YouTube title:", lines + "- YouTube title:")
+    cuts = {j.name: j.vertical for j in cli.plan(custom, config)}
+    assert cuts["X"] is True and cuts["Bluesky"] is False and cuts["Mastodon"] is False
+    with pytest.raises(SystemExit, match="needs a '- Vertical cut:' line"):
+        wide_only = custom.replace("- Vertical cut:", "- Note:")
+        cli.plan(wide_only, config)
+    with pytest.raises(SystemExit, match="video \\(or wide or vertical\\) or text"):
+        postfile.choices("- X: text, vertical\n", "X")
+
+
+def test_x_scales_a_cut_too_big_for_x(tmp_path):
+    import shutil
+    import subprocess
+
+    from skunkyard_post import x
+
+    if not shutil.which("ffmpeg"):
+        pytest.skip("no ffmpeg on this machine")
+    tall = tmp_path / "tall.mp4"
+    subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i",
+                    "color=c=black:s=1080x1920:d=0.5", "-c:v", "libx264", str(tall)], check=True)
+    fitted = x.fit(tall, tmp_path / "fitted.mp4")
+    size = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                           "stream=width,height", "-of", "csv=p=0", str(fitted)],
+                          capture_output=True, text=True, check=True).stdout.strip()
+    assert fitted != tall and size == "720,1280"
+    small = tmp_path / "small.mp4"
+    subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i",
+                    "color=c=black:s=1280x720:d=0.5", "-c:v", "libx264", str(small)], check=True)
+    assert x.fit(small, tmp_path / "unused.mp4") == small  # within X's limits: sent as it is
+
+
+def test_send_skips_a_refused_link_and_succeeds_when_the_rest_posted(project, monkeypatch, capsys):
+    _, post = project
+    for name in ("my-post.mp4", "my-post-vertical.mp4"):
+        (post.parent.parent / "video").mkdir(exist_ok=True)
+        (post.parent.parent / "video" / name).write_bytes(b"x")
+    monkeypatch.setattr(settings, "keychain_has", lambda item: True)
+    monkeypatch.setattr(cli, "run", lambda *a: None)
+    cli.main(["send", str(post)])  # X skips its link; the other four post; exit 0
+    assert "X: skipped, the X copy has a link" in capsys.readouterr().out
+    with pytest.raises(SystemExit, match="Not posted: X copy has a link"):
+        cli.main(["send", str(post), "--network", "x"])

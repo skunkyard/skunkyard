@@ -4,7 +4,7 @@ import re
 import sys
 from pathlib import Path
 
-CHOICES = ("video", "text", "link", "skip")
+CHOICES = ("video", "text", "wide", "vertical", "link", "skip")
 # A URL, or a bare domain such as example.com, which X and others turn into a link.
 LINK = re.compile(r"https?://|www\.|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\b", re.IGNORECASE)
 
@@ -21,8 +21,11 @@ def choices(text, network):
     if unknown := words - set(CHOICES):
         sys.exit(f"The '- {network}:' line has {', '.join(sorted(unknown))}; use any of "
                  f"{', '.join(CHOICES)}.")
-    if {"video", "text"} <= words or ("skip" in words and len(words) > 1):
-        sys.exit(f"The '- {network}:' line can say video or text, plus link; or skip alone.")
+    if ({"video", "text"} <= words or {"wide", "vertical"} <= words
+            or ("text" in words and words & {"wide", "vertical"})
+            or ("skip" in words and len(words) > 1)):
+        sys.exit(f"The '- {network}:' line can say video (or wide or vertical) or text, plus link; "
+                 "or skip alone.")
     return words
 
 
@@ -31,6 +34,9 @@ def link_allowed(text, network):
     but X, which charges more for a post with a link."""
     words = choices(text, network)
     return network != "X" if words is None else "link" in words
+
+
+LINK_REFUSED = "copy has a link"  # in every link_problem reason; send skips these
 
 
 def link_problem(text, network, copy):

@@ -5,7 +5,7 @@ a person approves it by changing one line, and `skunkyard-post send` uploads it 
 project has signed in. It writes each post's link back into the file, and it won't post the same
 thing twice.
 
-Version 1.5.1. What changed in each version is in [`CHANGELOG.md`](CHANGELOG.md). Report a
+Version 1.6.0. What changed in each version is in [`CHANGELOG.md`](CHANGELOG.md). Report a
 problem at https://github.com/skunkyard/skunkyard/issues: say the version
 (`skunkyard-post --version`), the network, the command, and the error.
 
@@ -37,7 +37,7 @@ If a person pointed you here to set up posting for their project:
 
 - macOS. Sign-ins are kept in the macOS Keychain; version 1 doesn't run on Linux or Windows.
 - [uv](https://docs.astral.sh/uv/) and Python 3.12 or later.
-- `ffprobe`, from [FFmpeg](https://ffmpeg.org/), for Bluesky's video size: `brew install ffmpeg`.
+- `ffprobe`, from [FFmpeg](https://ffmpeg.org/), for the video's size on Bluesky and X: `brew install ffmpeg`.
 - An account on each network you post to.
 
 ## Install
@@ -45,7 +45,7 @@ If a person pointed you here to set up posting for their project:
 Install a tagged version from GitHub. This puts the `skunkyard-post` command on your path:
 
 ```sh
-uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.5.1#subdirectory=post"
+uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.6.0#subdirectory=post"
 ```
 
 To add it to a Python project instead, use `uv add` with the same address.
@@ -98,9 +98,10 @@ To choose what each network gets, add a line for it under the `- Asset:` lines, 
 ```
 
 Each line says `video` or `text`, and `link` to allow a link in that network's copy; or `skip`
-to leave the network out. Once a network has a line, its copy may hold a link only if the line
+to leave the network out. In place of `video`, `wide` or `vertical` picks the cut for Mastodon,
+Bluesky, or X, such as `- X: vertical`; `vertical` needs the post file's `- Vertical cut:` line. Once a network has a line, its copy may hold a link only if the line
 says `link`: `- Bluesky: video` refuses the link a Short copy usually carries. The names are `YouTube`, `YouTube Shorts`, `Mastodon`, `Bluesky`, and
-`X`; YouTube takes only `video` or `skip`. A line wins over `--text` for its network. With no
+`X`; YouTube and YouTube Shorts take only `video` or `skip`, since each posts its own cut. A line wins over `--text` for its network. With no
 line, a network posts as before: the video, with links allowed everywhere but X. The lines sit
 in the post file, so the person who approves the post approves the choices too, and `check`
 shows each network's choice, and X's cost, before anything posts.
@@ -123,7 +124,19 @@ post). So X copy may hold no link unless the post file's `- X:` line says `link`
 flags a URL or a bare domain such as `example.com`, which X also turns into a link, and `send`
 won't post it. Most projects give X
 its own `**X:**` block, under 280 characters as X counts them (an emoji counts 2), without the
-link the Short copy carries. X takes videos up to 140 seconds.
+link the Short copy carries.
+
+Which cut X gets: the wide one, unless a `- X:` line says `vertical`. X's
+[media best practices](https://docs.x.com/x-api/media/quickstart/best-practices), checked
+2026-12-13, recommend "1280x720" (landscape), "720x1280" (portrait), or "720x720" (square), and
+"You may attach up to 20 photos, 1 animated GIF or 1 video in a Post", so a post can't carry both
+cuts. X's [vertical video ads](https://business.x.com/en/products/vertical-video-ads) page favors
+9:16 in its full-screen vertical viewer (as projecttd quoted it on 2026-12-13; the page refused
+our fetch), but we found no test of the same video in both shapes on X, so the wide cut stays the
+default; try `- X: vertical` and compare. A search result quoting X's help center (help.x.com,
+which refused our fetch on 2026-12-13) gives 1200 x 1900 as the tallest video, so a taller cut,
+such as a 1080 x 1920 vertical one, is scaled to 720 x 1280 before the upload, with `ffmpeg`.
+Default accounts can post videos up to 20 minutes long.
 
 ## Videos
 
@@ -176,7 +189,7 @@ It needs more than `send` does:
 - Install with the render extra and Python 3.12, which Kokoro needs:
 
   ```sh
-  uv tool install --python 3.12 "skunkyard-post[render] @ git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.5.1#subdirectory=post"
+  uv tool install --python 3.12 "skunkyard-post[render] @ git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.6.0#subdirectory=post"
   ```
 
   The render extra includes the English language model the voice needs. The first render

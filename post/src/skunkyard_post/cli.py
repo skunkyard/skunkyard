@@ -48,10 +48,16 @@ def plan(text, config, text_only=False, only=None):
             if only == job.key:
                 sys.exit(f"The post file's '- {job.name}: skip' line leaves {job.name} out.")
         elif job.key.startswith("youtube"):
-            if "text" in words:
-                sys.exit(f"The '- {job.name}:' line says text, but {job.name} posts video only.")
+            if words & {"text", "wide", "vertical"}:
+                sys.exit(f"The '- {job.name}:' line can say only video or skip; {job.name} "
+                         "posts its own cut.")
         else:
-            job.text_only = "text" in words if words & {"video", "text"} else job.text_only
+            if words & {"video", "text", "wide", "vertical"}:
+                job.text_only = "text" in words
+            if words & {"wide", "vertical"}:
+                if "vertical" in words and not vertical:
+                    sys.exit(f"The '- {job.name}: vertical' line needs a '- Vertical cut:' line.")
+                job.vertical = "vertical" in words
     return [job for job in jobs if not only or job.key == only]
 
 
@@ -123,7 +129,7 @@ def check(args):
 def send(args):
     config = settings.find(Path(args.post_file).parent)
     text = postfile.load_approved(args.post_file)
-    failed, posted, unsigned = [], [], []
+    failed, posted, unsigned, refused = [], [], [], []
     jobs = plan(text, config, args.text, args.network)
     if not jobs:
         sys.exit("Nothing to post: that network doesn't apply to this post file.")
@@ -134,7 +140,13 @@ def send(args):
             print(f"{job.name}: skipped, {reason}.")
             (posted if reason == "already posted" else unsigned).append(job.name)
             continue
-        if reason:  # such as a link the post file doesn't allow: nothing is sent or billed
+        if reason and postfile.LINK_REFUSED in reason:
+            # The post file's choice, not an error: skipped, as check says, so a scheduled run
+            # that posted everywhere else still succeeds.
+            print(f"{job.name}: skipped, {reason}.")
+            refused.append(job.name)
+            continue
+        if reason:  # nothing is sent or billed
             print(f"{job.name}: failed: {reason}")
             failed.append(job.name)
             continue
@@ -149,6 +161,8 @@ def send(args):
     # No network has the post because of missing sign-ins, or the one asked for isn't signed in.
     if unsigned and (not posted or args.network):
         sys.exit(f"Not posted: {', '.join(unsigned)} not signed in. Run skunkyard-post auth.")
+    if refused and not posted:
+        sys.exit(f"Not posted: {', '.join(refused)} copy has a link its line doesn't allow.")
 
 
 def auth(args):
