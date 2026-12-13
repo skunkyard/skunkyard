@@ -4,6 +4,44 @@ import re
 import sys
 from pathlib import Path
 
+CHOICES = ("video", "text", "link", "skip")
+# A URL, or a bare domain such as example.com, which X and others turn into a link.
+LINK = re.compile(r"https?://|www\.|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\b", re.IGNORECASE)
+
+
+def choices(text, network):
+    """The words on the post file's '- <network>: ...' line, such as {"text", "link"}, or None
+    when the file has no line for that network."""
+    match = re.search(rf"^- {re.escape(network)}: (.+)$", text, re.MULTILINE)
+    if not match:
+        return None
+    words = {word.strip().lower() for word in match.group(1).split(",") if word.strip()}
+    if not words:  # an empty line is no line
+        return None
+    if unknown := words - set(CHOICES):
+        sys.exit(f"The '- {network}:' line has {', '.join(sorted(unknown))}; use any of "
+                 f"{', '.join(CHOICES)}.")
+    if {"video", "text"} <= words or ("skip" in words and len(words) > 1):
+        sys.exit(f"The '- {network}:' line can say video or text, plus link; or skip alone.")
+    return words
+
+
+def link_allowed(text, network):
+    """Whether this network's copy may hold a link: as its line says, or by default everywhere
+    but X, which charges more for a post with a link."""
+    words = choices(text, network)
+    return network != "X" if words is None else "link" in words
+
+
+def link_problem(text, network, copy):
+    """Why this copy can't post on this network for a link it holds, or None."""
+    if link_allowed(text, network) or not (match := LINK.search(copy)):
+        return None
+    why = ("X charges $0.20 for a post with a link" if network == "X"
+           else f"the '- {network}:' line doesn't allow a link")
+    return (f"the {network} copy has a link ({match.group(0)}); {why}. Add link to the "
+            f"'- {network}:' line to allow it, or leave the link out")
+
 
 def is_approved(text):
     return re.search(r"^Approved: yes\b", text, re.MULTILINE | re.IGNORECASE) is not None

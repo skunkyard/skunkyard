@@ -38,6 +38,20 @@ def plan(text, config, text_only=False, only=None):
     jobs.append(Job("mastodon", "Mastodon", config.item("mastodon"), False, text_only))
     jobs.append(Job("bluesky", "Bluesky", config.item("bluesky"), vertical, text_only))
     jobs.append(Job("x", "X", config.item("x"), False, text_only))
+    # A '- <network>: ...' line in the post file wins over --text for that network.
+    for job in list(jobs):
+        words = postfile.choices(text, job.name)
+        if words is None:
+            continue
+        if "skip" in words:
+            jobs.remove(job)
+            if only == job.key:
+                sys.exit(f"The post file's '- {job.name}: skip' line leaves {job.name} out.")
+        elif job.key.startswith("youtube"):
+            if "text" in words:
+                sys.exit(f"The '- {job.name}:' line says text, but {job.name} posts video only.")
+        else:
+            job.text_only = "text" in words if words & {"video", "text"} else job.text_only
     return [job for job in jobs if not only or job.key == only]
 
 
@@ -62,14 +76,17 @@ def problem(job, text, config):
     try:
         if job.key.startswith("youtube"):
             youtube.metadata(text, config.root, job.vertical)
-        elif job.key == "x":
-            if why := x.copy_problem(postfile.short_copy(text, "X")):
-                return why
         else:
             copy = postfile.short_copy(text, job.name)
-            limit = mastodon.MAX_CHARS if job.key == "mastodon" else bluesky.MAX_CHARS
-            if len(copy) > limit:
-                return f"the Short copy is {len(copy)} characters; the limit is {limit}"
+            if job.key == "x":
+                if why := x.copy_problem(copy):
+                    return why
+            else:
+                limit = mastodon.MAX_CHARS if job.key == "mastodon" else bluesky.MAX_CHARS
+                if len(copy) > limit:
+                    return f"the Short copy is {len(copy)} characters; the limit is {limit}"
+            if why := postfile.link_problem(text, job.name, copy):
+                return why
         if not job.text_only:
             video = postfile.video_path(text, config.root, job.vertical)
             if not video.is_file():
@@ -86,11 +103,20 @@ def check(args):
     jobs = plan(text, config, args.text, args.network)
     if not jobs:
         print("  Nothing to post: that network doesn't apply to this post file.")
+    for name in ("YouTube", "YouTube Shorts", "Mastodon", "Bluesky", "X"):
+        if postfile.choices(text, name) == {"skip"} and not args.network:
+            print(f"  {name}: skip, the post file's line says skip")
     for job in jobs:
         what = "text" if job.text_only else ("vertical cut" if job.vertical else "wide cut")
         reason = problem(job, text, config)
         if not reason and job.key.startswith("youtube") and postfile.altered_or_synthetic(text):
             what += ", marked as altered or synthetic"
+        if not reason and not job.key.startswith("youtube"):
+            if postfile.LINK.search(postfile.short_copy(text, job.name)):
+                what += ", with a link"
+            if job.key == "x":
+                link = "with a link" in what
+                what += f", about ${x.cost(not job.text_only, link):.3f} on X"
         print(f"  {job.name}: {'skip, ' + reason if reason else 'would post the ' + what}")
 
 
@@ -107,6 +133,10 @@ def send(args):
         if reason == "already posted" or (reason or "").startswith("not signed in"):
             print(f"{job.name}: skipped, {reason}.")
             (posted if reason == "already posted" else unsigned).append(job.name)
+            continue
+        if reason:  # such as a link the post file doesn't allow: nothing is sent or billed
+            print(f"{job.name}: failed: {reason}")
+            failed.append(job.name)
             continue
         try:
             run(job, args.post_file, config, args.privacy)

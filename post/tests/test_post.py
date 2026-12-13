@@ -128,10 +128,11 @@ def test_send_skips_unsigned_networks_and_keeps_going(project, monkeypatch, caps
             raise OSError("no network")
 
     monkeypatch.setattr(cli, "run", fake_run)
-    with pytest.raises(SystemExit, match="Failed: Mastodon, Bluesky"):
+    with pytest.raises(SystemExit, match="Failed: Mastodon, Bluesky, X"):
         cli.main(["send", str(post)])
     out = capsys.readouterr().out
-    assert sent == ["Mastodon", "Bluesky", "X"]
+    assert sent == ["Mastodon", "Bluesky"]  # X isn't sent: its copy has a link, and nothing is billed
+    assert "X: failed: the X copy has a link" in out
     assert "YouTube: skipped, not signed in" in out
     assert "Mastodon: failed: server said no" in out
     assert "Bluesky: failed: no network" in out
@@ -152,7 +153,7 @@ def test_send_fails_when_nothing_is_signed_in(project, monkeypatch, capsys):
     monkeypatch.setattr(settings, "keychain_has", lambda item: False)
     with pytest.raises(SystemExit, match="Not posted: YouTube, YouTube Shorts, Mastodon, Bluesky"):
         cli.main(["send", str(post)])
-    monkeypatch.setattr(settings, "keychain_has", lambda item: item != "demo-bluesky")
+    monkeypatch.setattr(settings, "keychain_has", lambda item: item not in ("demo-bluesky", "demo-x"))
     monkeypatch.setattr(cli, "run", lambda *a: None)
     cli.main(["send", str(post)])  # the others posted: an unused network isn't an error
     with pytest.raises(SystemExit, match="Not posted: Bluesky"):
@@ -456,10 +457,13 @@ def test_x_copy_refuses_links_and_long_text():
     from skunkyard_post import x
 
     assert x.copy_problem("A new guide on post-quantum locks, with a video.") is None
-    assert "link" in x.copy_problem("Read it at https://example.com/guide")
-    assert "link" in x.copy_problem("Read it at example.com")  # X links bare domains too
-    assert "link" in x.copy_problem("See www.example")
     assert "280" in x.copy_problem("a" * 281)
+    no_line = "Approved: yes\n"
+    assert "link" in postfile.link_problem(no_line, "X", "Read it at https://example.com/guide")
+    assert "link" in postfile.link_problem(no_line, "X", "Read it at example.com")  # X links these
+    assert "link" in postfile.link_problem(no_line, "X", "See www.example")
+    assert postfile.link_problem(no_line, "Bluesky", "https://example.com") is None
+    assert postfile.link_problem("- X: text, link\n", "X", "https://example.com") is None
     assert x.weighted_length("Hi \U0001F44B") == 5  # X counts an emoji as 2
     assert x.copy_problem("a" * 270 + "\U0001F44B" * 6) is not None  # 282 on X, 276 code points
 
@@ -513,3 +517,44 @@ def test_x_refresh_saves_the_new_refresh_token(monkeypatch):
     token = x.access_token(SimpleNamespace(item=lambda n: f"demo-{n}"))
     assert token == "new" and sent["refresh_token"] == "r1"
     assert json.loads(store["demo-x"])["refresh_token"] == "r2"  # X rotates it on each refresh
+
+
+def test_network_lines_choose_text_video_link_or_skip(project):
+    _, post = project
+    config = settings.find(post.parent)
+    lines = "- X: text, link\n- Mastodon: skip\n- Bluesky: video\n"
+    custom = POST.replace("- YouTube title:", lines + "- YouTube title:")
+    jobs = {j.name: j.text_only for j in cli.plan(custom, config, text_only=True)}
+    # --text applies where there's no line; a line wins where there is one.
+    assert jobs == {"Bluesky": False, "X": True}
+    assert postfile.link_allowed(custom, "X") and not postfile.link_allowed(custom, "Bluesky")
+    assert postfile.link_allowed(POST, "Mastodon") and not postfile.link_allowed(POST, "X")
+    with pytest.raises(SystemExit, match="video only"):
+        cli.plan(POST.replace("- YouTube title:", "- YouTube: text\n- YouTube title:"), config)
+    with pytest.raises(SystemExit, match="use any of"):
+        postfile.choices("- X: video, links\n", "X")
+    with pytest.raises(SystemExit, match="video or text"):
+        postfile.choices("- X: video, text\n", "X")
+    assert postfile.choices("- YouTube title: My post\n", "YouTube") is None  # a different line
+    assert postfile.choices("- Mastodon:   \n", "Mastodon") is None  # an empty line is no line
+    with pytest.raises(SystemExit, match="leaves X out"):
+        cli.plan(POST.replace("- YouTube title:", "- X: skip\n- YouTube title:"), config, only="x")
+
+
+def test_check_shows_each_networks_choice_and_xs_cost(project, monkeypatch, capsys):
+    _, post = project
+    for name in ("my-post.mp4", "my-post-vertical.mp4"):
+        (post.parent.parent / "video").mkdir(exist_ok=True)
+        (post.parent.parent / "video" / name).write_bytes(b"x")
+    monkeypatch.setattr(settings, "keychain_has", lambda item: True)
+    post.write_text(POST.replace("- YouTube title:", "- X: text, link\n- YouTube title:"))
+    cli.main(["check", str(post)])
+    out = capsys.readouterr().out
+    assert "X: would post the text, with a link, about $0.200 on X" in out
+    post.write_text(POST.replace("- YouTube title:", "- Mastodon: skip\n- YouTube title:"))
+    cli.main(["check", str(post)])
+    assert "Mastodon: skip, the post file's line says skip" in capsys.readouterr().out
+    post.write_text(POST.replace("- YouTube title:", "- Bluesky: video\n- YouTube title:"))
+    cli.main(["check", str(post)])
+    out = capsys.readouterr().out
+    assert "Bluesky: skip, the Bluesky copy has a link" in out  # its line doesn't say link

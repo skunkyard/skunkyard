@@ -14,7 +14,6 @@ import datetime
 import hashlib
 import http.server
 import json
-import re
 import secrets
 import sys
 import time
@@ -36,8 +35,14 @@ SCOPES = "tweet.read tweet.write users.read media.write offline.access"
 MAX_CHARS = 280
 CHUNK = 4 * 1024 * 1024  # X's docs: keep each segment at or below 5 MB
 USER_AGENT = "skunkyard-post"
-# A URL, or a bare domain such as example.com, which X also turns into a link.
-LINK = re.compile(r"https?://|www\.|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\b", re.IGNORECASE)
+# docs.x.com/x-api/getting-started/pricing, 2026-12-12. A video upload is billed as one more post
+# (X's developer forum; the pricing page doesn't list it).
+PRICE, PRICE_LINK = 0.015, 0.200
+
+
+def cost(video, link):
+    """About what one X post costs, in dollars."""
+    return (PRICE_LINK if link else PRICE) + (PRICE if video else 0)
 
 
 def weighted_length(copy):
@@ -48,12 +53,9 @@ def weighted_length(copy):
 
 
 def copy_problem(copy):
-    """Why this X copy can't post, or None."""
+    """Why this X copy can't post for its length, or None. Links are checked by the caller."""
     if (length := weighted_length(copy)) > MAX_CHARS:
         return f"the X copy counts {length} characters on X; the limit is {MAX_CHARS}"
-    if match := LINK.search(copy):
-        return (f"the X copy has a link ({match.group(0)}); X charges $0.20 for a post with a "
-                "link, so leave it out or write the address another way")
     return None
 
 
@@ -200,7 +202,7 @@ def post(post_path, settings, vertical=False, text_only=False):
     if postfile.listed(text, "X"):
         sys.exit(f"{path} already lists an X post.")
     copy = postfile.short_copy(text, "X")
-    if problem := copy_problem(copy):
+    if problem := copy_problem(copy) or postfile.link_problem(text, "X", copy):
         sys.exit(f"Not posted to X: {problem}.")
     video = None if text_only else postfile.video_path(text, settings.root, vertical)
     token = access_token(settings)

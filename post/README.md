@@ -5,7 +5,7 @@ a person approves it by changing one line, and `skunkyard-post send` uploads it 
 project has signed in. It writes each post's link back into the file, and it won't post the same
 thing twice.
 
-Version 1.4.0. What changed in each version is in [`CHANGELOG.md`](CHANGELOG.md). Report a
+Version 1.5.0. What changed in each version is in [`CHANGELOG.md`](CHANGELOG.md). Report a
 problem at https://github.com/skunkyard/skunkyard/issues: say the version
 (`skunkyard-post --version`), the network, the command, and the error.
 
@@ -45,7 +45,7 @@ If a person pointed you here to set up posting for their project:
 Install a tagged version from GitHub. This puts the `skunkyard-post` command on your path:
 
 ```sh
-uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.4.0#subdirectory=post"
+uv tool install "git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.5.0#subdirectory=post"
 ```
 
 To add it to a Python project instead, use `uv add` with the same address.
@@ -89,6 +89,22 @@ copy block to the post file, written like the Short block. That network posts it
 keeps the Short copy. Use it for a line one network's rules ask for, such as an AI disclosure on a
 Mastodon server that requires one.
 
+To choose what each network gets, add a line for it under the `- Asset:` lines, such as:
+
+```
+- X: text, link
+- Bluesky: video, link
+- Mastodon: skip
+```
+
+Each line says `video` or `text`, and `link` to allow a link in that network's copy; or `skip`
+to leave the network out. Once a network has a line, its copy may hold a link only if the line
+says `link`: `- Bluesky: video` refuses the link a Short copy usually carries. The names are `YouTube`, `YouTube Shorts`, `Mastodon`, `Bluesky`, and
+`X`; YouTube takes only `video` or `skip`. A line wins over `--text` for its network. With no
+line, a network posts as before: the video, with links allowed everywhere but X. The lines sit
+in the post file, so the person who approves the post approves the choices too, and `check`
+shows each network's choice, and X's cost, before anything posts.
+
 Links go out exactly as written in the post file. To track them, such as with UTM tags, put the
 tagged links in the copy itself; the tool doesn't add or change any link.
 
@@ -103,8 +119,9 @@ Options for `check` and `send`:
 
 X charges for each post (its [pricing page](https://docs.x.com/x-api/getting-started/pricing),
 checked 2026-12-12: $0.015 a post, $0.200 a post with a link; a video upload is billed as another
-post). So the X copy may hold no link: `check` flags a URL or a bare domain such as
-`example.com`, which X also turns into a link, and `send` won't post it. Most projects give X
+post). So X copy may hold no link unless the post file's `- X:` line says `link`: `check`
+flags a URL or a bare domain such as `example.com`, which X also turns into a link, and `send`
+won't post it. Most projects give X
 its own `**X:**` block, under 280 characters as X counts them (an emoji counts 2), without the
 link the Short copy carries. X takes videos up to 140 seconds.
 
@@ -159,7 +176,7 @@ It needs more than `send` does:
 - Install with the render extra and Python 3.12, which Kokoro needs:
 
   ```sh
-  uv tool install --python 3.12 "skunkyard-post[render] @ git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.4.0#subdirectory=post"
+  uv tool install --python 3.12 "skunkyard-post[render] @ git+https://github.com/skunkyard/skunkyard@skunkyard-post-v1.5.0#subdirectory=post"
   ```
 
   The render extra includes the English language model the voice needs. The first render

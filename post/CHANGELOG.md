@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0, 2026-12-12
+
+- A line for each network in the post file, such as `- X: text, link` or `- Mastodon: skip`,
+  chooses the video or the text alone, allows a link, or leaves the network out. A line wins
+  over `--text` for its network; without one, a network posts as before. `check` shows each
+  network's choice and X's cost, and `send` stops a network whose copy has a link its line
+  doesn't allow before anything is sent.
+
 ## 1.4.0, 2026-12-12
 
 - X: `skunkyard-post auth x` signs in with OAuth 2.0 (Authorization Code with PKCE) through the
