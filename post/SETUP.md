@@ -281,17 +281,22 @@ copy with a link (see the README).
 
 ### Create the app
 
-**Person,** following X's [Apps](https://docs.x.com/fundamentals/developer-apps) page:
+**Person:** create the app in the [Developer Console](https://console.x.com), signed in with the
+project's X account, following X's [Apps](https://docs.x.com/fundamentals/developer-apps) page.
+In the app's authentication settings, use these values:
 
-1. Sign in to the [Developer Console](https://console.x.com) with the project's X account, and
-   click **Create App**. Give it a name, a description, and a use case.
-2. In the app's user authentication settings, set up OAuth 2.0 as a **Native App**. A native
-   app has no client secret; X's docs call it a public client for desktop apps.
-3. Add this callback URL exactly: `http://127.0.0.1:8735/callback`. Add the project's website
-   where X asks for one.
-4. Copy the **OAuth 2.0 Client ID** from the app's **Keys and tokens** page.
-5. Save a payment card and buy credits in the Developer Console. The pricing page says new
-   accounts get "$20 in free X API credits when you save your first eligible payment card".
+| Setting | Value |
+|---|---|
+| Type of app | **Native app** (a public client, with no client secret) |
+| Callback URI / redirect URL | `http://127.0.0.1:8735/callback`, exactly |
+| Website URL | the project's website |
+| App permissions | **Read and write**; X says these apply only to OAuth 1.0a, which apps created on or after December 1, 2026 don't have |
+| Request email from users | off |
+
+Then copy the **OAuth 2.0 Client ID** from the app's **Keys and tokens** page. The tool doesn't
+use the consumer key, its secret, or the bearer token on that page; keep them private. Save a
+payment card and buy credits in the Developer Console; the pricing page says new accounts get
+"$20 in free X API credits when you save your first eligible payment card".
 
 ### Sign the tool in
 
